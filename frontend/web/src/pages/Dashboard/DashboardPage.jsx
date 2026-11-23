@@ -5,6 +5,7 @@ import SummaryCard from '../../components/ui/SummaryCard.jsx';
 import LoadingSpinner from '../../components/ui/LoadingSpinner.jsx';
 import StatusBadge from '../../components/ui/StatusBadge.jsx';
 import PriorityBadge from '../../components/ui/PriorityBadge.jsx';
+import Breadcrumb from '../../components/ui/Breadcrumb.jsx';
 import { useMemo } from 'react';
 import { 
   FileText, 
@@ -23,9 +24,17 @@ export default function DashboardPage() {
 
   const counts = useMemo(() => ({
     total:       reports.length,
-    new:         reports.filter((r) => r.status === REPORT_STATUS.NEW).length,
-    inProgress:  reports.filter((r) => r.status === REPORT_STATUS.IN_PROGRESS).length,
-    underReview: reports.filter((r) => r.status === REPORT_STATUS.UNDER_REVIEW).length,
+    new:         reports.filter((r) => r.status === REPORT_STATUS.NEW || r.status === REPORT_STATUS.ROUTED).length,
+    inProgress:  reports.filter((r) => 
+      r.status === REPORT_STATUS.IN_PROGRESS || 
+      r.status === REPORT_STATUS.ASSIGNED || 
+      r.status === REPORT_STATUS.ACCEPTED
+    ).length,
+    underReview: reports.filter((r) => 
+      r.status === REPORT_STATUS.UNDER_REVIEW || 
+      r.status === REPORT_STATUS.SUBMITTED_FOR_REVIEW || 
+      r.status === 'submitted_for_review'
+    ).length,
     resolved:    reports.filter((r) => r.status === REPORT_STATUS.RESOLVED).length,
     highPriority: reports.filter((r) => r.priority === 'high' || r.priority === 'critical').length,
   }), [reports]);
@@ -60,6 +69,7 @@ export default function DashboardPage() {
 
   return (
     <div>
+      <Breadcrumb hideHome items={[{ label: 'Dashboard' }]} />
       {/* Welcome header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">

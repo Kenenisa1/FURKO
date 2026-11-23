@@ -251,5 +251,91 @@ export const authController = {
       console.error('Verify phone error:', error);
       res.status(500).json({ error: 'Internal server error during phone verification.' });
     }
+  },
+
+  // Request password reset OTP
+  async forgotPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { email } = req.body;
+      const cleanEmail = email ? email.trim().toLowerCase() : '';
+      if (!cleanEmail) {
+        res.status(400).json({ error: 'Email address is required.' });
+        return;
+      }
+
+      const user = await UserModel.findByEmail(cleanEmail);
+      if (!user) {
+        // Return success for security to avoid email enumeration
+        res.status(200).json({
+          success: true,
+          message: 'If an account exists with this email, a 6-digit recovery code has been generated.',
+        });
+        return;
+      }
+
+      // Generate 6-digit recovery code
+      const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+      const hashedCode = await bcrypt.hash(resetCode, 10);
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+      await UserModel.setVerificationOtp(cleanEmail, hashedCode, expiresAt);
+
+      res.status(200).json({
+        success: true,
+        message: 'Password recovery code generated successfully.',
+        dev_code_preview: resetCode, // Useful for dev/demo testing
+      });
+    } catch (error) {
+      console.error('Forgot password error:', error);
+      res.status(500).json({ error: 'Internal server error while processing password reset.' });
+    }
+  },
+
+  // Reset password using recovery code
+  async resetPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { email, code, new_password } = req.body;
+      const cleanEmail = email ? email.trim().toLowerCase() : '';
+      const cleanCode = code ? String(code).trim() : '';
+
+      if (!cleanEmail || !cleanCode || !new_password) {
+        res.status(400).json({ error: 'Email, recovery code, and new password are required.' });
+        return;
+      }
+
+      if (new_password.length < 8) {
+        res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+        return;
+      }
+
+      const user: any = await UserModel.findByEmail(cleanEmail);
+      if (!user || !user.verification_code || !user.verification_expires_at) {
+        res.status(400).json({ error: 'No active recovery request found. Please request a new code.' });
+        return;
+      }
+
+      if (new Date() > new Date(user.verification_expires_at)) {
+        res.status(400).json({ error: 'Recovery code has expired. Please request a new code.' });
+        return;
+      }
+
+      const isMatch = await bcrypt.compare(cleanCode, user.verification_code);
+      if (!isMatch) {
+        res.status(400).json({ error: 'Invalid recovery code. Please check and try again.' });
+        return;
+      }
+
+      const saltRounds = 10;
+      const password_hash = await bcrypt.hash(new_password, saltRounds);
+      await UserModel.updatePassword(cleanEmail, password_hash);
+
+      res.status(200).json({
+        success: true,
+        message: 'Password updated successfully! You can now log in with your new password.',
+      });
+    } catch (error) {
+      console.error('Reset password error:', error);
+      res.status(500).json({ error: 'Internal server error during password reset.' });
+    }
   }
 };

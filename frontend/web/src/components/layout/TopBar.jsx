@@ -152,17 +152,25 @@ export default function TopBar({ pageTitle }) {
           </button>
 
           {userOpen && (
-            <div className="absolute right-0 top-full mt-2 w-44 bg-white rounded-xl shadow-xl border border-gray-100 z-40 py-1">
+            <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 z-40 py-1">
+              <button
+                onClick={() => { navigate('/profile'); setUserOpen(false); }}
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
+              >
+                <Building2 className="w-4 h-4 text-[#1a6b3c]" />
+                <span>Bureau Profile</span>
+              </button>
               <button
                 onClick={() => { navigate('/settings'); setUserOpen(false); }}
-                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
               >
-                Profile & Settings
+                <span className="w-4 h-4 text-gray-400 font-mono text-xs flex items-center justify-center">⚙</span>
+                <span>Account & Security</span>
               </button>
               <div className="border-t border-gray-100 my-1" />
               <button
                 onClick={handleLogout}
-                className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 cursor-pointer"
               >
                 Sign out
               </button>

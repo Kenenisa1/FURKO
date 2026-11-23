@@ -69,12 +69,28 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <Breadcrumb items={[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Settings' }]} />
+      <Breadcrumb items={[{ label: 'Account & Preferences' }]} />
 
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Settings</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Account & Preferences</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Manage your personal staff credentials, notifications, and account security.
+          </p>
+        </div>
+        <a
+          href="/profile"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1a6b3c]/30 text-xs font-semibold text-[#1a6b3c] bg-[#1a6b3c]/5 hover:bg-[#1a6b3c]/10 transition-colors self-start sm:self-auto"
+        >
+          View Bureau Profile →
+        </a>
+      </div>
 
-      {/* Profile */}
-      <Section title="Profile Settings">
+      {/* Personal Staff Profile */}
+      <Section title="Personal Staff Profile">
+        <p className="text-xs text-gray-500 -mt-2 mb-4">
+          Your personal operator account. Department-wide contact information and branches are managed in the Institution Profile.
+        </p>
         <div className="flex items-center gap-4 mb-6">
           <div className="w-14 h-14 rounded-full bg-[#1a6b3c] text-white text-xl font-bold flex items-center justify-center">
             {profile.name.charAt(0)}
@@ -106,8 +122,8 @@ export default function SettingsPage() {
               className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-500 cursor-not-allowed" />
           </div>
         </div>
-        <button onClick={handleSaveProfile} className="px-5 py-2 bg-[#1a6b3c] hover:bg-[#145230] text-white text-sm font-semibold rounded-lg transition-colors">
-          Save Profile
+        <button onClick={handleSaveProfile} className="px-5 py-2 bg-[#1a6b3c] hover:bg-[#145230] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer">
+          Save Account Info
         </button>
       </Section>
 

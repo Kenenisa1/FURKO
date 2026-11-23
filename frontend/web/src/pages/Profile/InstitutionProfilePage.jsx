@@ -32,6 +32,7 @@ import {
 
 export default function InstitutionProfilePage() {
   const { showToast, currentUser } = useApp();
+  const isSuperAdmin = currentUser?.role === 'institution_super_admin' || currentUser?.role === 'admin';
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -171,8 +172,7 @@ export default function InstitutionProfilePage() {
     <div className="max-w-6xl mx-auto pb-12">
       <Breadcrumb
         items={[
-          { label: 'Dashboard', to: '/dashboard' },
-          { label: 'Institution Operations & Profile' },
+          { label: 'Bureau Profile' },
         ]}
       />
 
@@ -237,6 +237,7 @@ export default function InstitutionProfilePage() {
                 </div>
               )}
 
+              {isSuperAdmin && (
               <button
                 onClick={() => setEditModalOpen(true)}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#008744] hover:bg-[#007038] text-white text-sm font-semibold rounded-xl shadow-sm transition-all"
@@ -244,6 +245,7 @@ export default function InstitutionProfilePage() {
                 <Edit3 className="w-4 h-4" />
                 Edit Profile
               </button>
+              )}
 
               <button
                 onClick={() => loadProfile(profile.id)}

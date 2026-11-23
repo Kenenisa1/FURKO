@@ -75,5 +75,17 @@ export const UserModel = {
     `;
     const result = await pool.query(queryText, [email]);
     return result.rowCount ? result.rowCount > 0 : false;
+  },
+
+  // Update user password and clear any pending recovery code
+  async updatePassword(email: string, password_hash: string): Promise<boolean> {
+    const queryText = `
+      UPDATE users 
+      SET password_hash = $1, verification_code = NULL, verification_expires_at = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE LOWER(TRIM(email)) = LOWER(TRIM($2))
+      RETURNING id;
+    `;
+    const result = await pool.query(queryText, [password_hash, email]);
+    return result.rowCount ? result.rowCount > 0 : false;
   }
 };

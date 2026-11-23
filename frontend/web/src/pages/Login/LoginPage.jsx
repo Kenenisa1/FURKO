@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { login as authLogin } from '../../services/authService.js';
+import { 
+  login as authLogin, 
+  getRememberedEmail, 
+  isRemembered, 
+  requestPasswordReset, 
+  resetPassword 
+} from '../../services/authService.js';
 import { useApp } from '../../context/AppContext.jsx';
 import {
   Building2,
@@ -9,14 +15,17 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  ShieldCheck,
-  ChevronDown,
   Loader2,
   CircleX,
   FileText,
   UserCheck,
   TrendingUp,
-  Users
+  Users,
+  CheckCircle2,
+  KeyRound,
+  X,
+  RotateCcw,
+  ChevronDown,
 } from 'lucide-react';
 import furkoLogo from '../../assets/furko-logo.jpg';
 import jimmaCityImage from '../../assets/jimma-city.gif';
@@ -68,33 +77,132 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useApp();
 
-  const [selectedInst, setSelectedInst] = useState(DEMO_INSTITUTIONS[0]);
-  const [email, setEmail] = useState(DEMO_INSTITUTIONS[0].email);
+  const savedEmail = getRememberedEmail();
+  const initialRemember = isRemembered() || Boolean(savedEmail);
+
+  const [selectedInstCode, setSelectedInstCode] = useState(
+    savedEmail
+      ? DEMO_INSTITUTIONS.find((i) => i.email.toLowerCase() === savedEmail.toLowerCase())?.code || ''
+      : DEMO_INSTITUTIONS[0].code
+  );
+  const [email, setEmail] = useState(savedEmail || DEMO_INSTITUTIONS[0].email);
   const [password, setPassword] = useState(DEMO_INSTITUTIONS[0].password);
   const [showPass, setShowPass] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(initialRemember);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successBanner, setSuccessBanner] = useState('');
 
-  function handleSelectInstitution(inst) {
-    setSelectedInst(inst);
-    setEmail(inst.email);
-    setPassword(inst.password);
+  // ── Forgot Password Modal States ──
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotStep, setForgotStep] = useState(1); // 1 = Request code, 2 = Enter code & new pass
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotError, setForgotError] = useState('');
+  const [forgotSuccess, setForgotSuccess] = useState('');
+  const [devCodePreview, setDevCodePreview] = useState('');
+
+  function handleDropdownChange(e) {
+    const code = e.target.value;
+    setSelectedInstCode(code);
     setError('');
+    setSuccessBanner('');
+
+    const matched = DEMO_INSTITUTIONS.find((i) => i.code === code);
+    if (matched) {
+      setEmail(matched.email);
+      setPassword(matched.password);
+    }
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    setSuccessBanner('');
     setLoading(true);
     try {
-      const { user } = await authLogin(email, password);
+      const { user } = await authLogin(email, password, remember);
       login(user);
       navigate('/dashboard');
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  function openForgotPassword() {
+    setForgotEmail(email || DEMO_INSTITUTIONS[0].email);
+    setForgotCode('');
+    setNewPass('');
+    setConfirmPass('');
+    setForgotStep(1);
+    setForgotError('');
+    setForgotSuccess('');
+    setDevCodePreview('');
+    setShowForgotModal(true);
+  }
+
+  async function handleSendRecoveryCode(e) {
+    e.preventDefault();
+    if (!forgotEmail.trim()) {
+      setForgotError('Please enter your email address.');
+      return;
+    }
+    setForgotLoading(true);
+    setForgotError('');
+    try {
+      const res = await requestPasswordReset(forgotEmail);
+      setForgotSuccess(res.message || 'Recovery code generated successfully.');
+      if (res.dev_code_preview) {
+        setDevCodePreview(res.dev_code_preview);
+        setForgotCode(res.dev_code_preview); // auto-fill for frictionless testing
+      }
+      setForgotStep(2);
+    } catch (err) {
+      setForgotError(err.message);
+    } finally {
+      setForgotLoading(false);
+    }
+  }
+
+  async function handleResetPassword(e) {
+    e.preventDefault();
+    if (!forgotCode.trim()) {
+      setForgotError('Please enter the 6-digit recovery code.');
+      return;
+    }
+    if (newPass.length < 8) {
+      setForgotError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPass !== confirmPass) {
+      setForgotError('Passwords do not match.');
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotError('');
+    try {
+      const res = await resetPassword({
+        email: forgotEmail,
+        code: forgotCode,
+        new_password: newPass,
+      });
+
+      // Update the main login form fields with the updated credentials
+      setEmail(forgotEmail);
+      setPassword(newPass);
+      setShowForgotModal(false);
+      setSuccessBanner(res.message || 'Password updated successfully! You can now sign in.');
+    } catch (err) {
+      setForgotError(err.message);
+    } finally {
+      setForgotLoading(false);
     }
   }
 
@@ -105,58 +213,52 @@ export default function LoginPage() {
         {/* ── Left: Form ── */}
         <div className="w-full md:w-[420px] flex-shrink-0 p-10 flex flex-col justify-center">
           {/* Logo */}
-          <div className="mb-8 flex justify-center">
+          <div className="mb-6 flex justify-center">
             <img 
               src={furkoLogo} 
               alt="FURKO" 
-              className="h-16 w-auto object-contain"
+              className="h-14 w-auto object-contain"
             />
           </div>
 
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Institution / Government Login</h1>
-          <p className="text-sm text-gray-500 mb-6">Access your dashboard and manage community reports.</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">Institution Portal</h1>
+          <p className="text-sm text-gray-500 mb-6">Sign in with your municipal or department credentials.</p>
 
-          {/* Institution selector & quick switch */}
-          <div className="mb-5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
-              Select Institution Account
-            </label>
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {DEMO_INSTITUTIONS.map((inst) => {
-                const isActive = email.toLowerCase() === inst.email.toLowerCase();
-                return (
-                  <button
-                    key={inst.code}
-                    type="button"
-                    onClick={() => handleSelectInstitution(inst)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                      isActive
-                        ? 'bg-[#1a6b3c] text-white shadow-sm font-semibold'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    {inst.badge}
-                  </button>
-                );
-              })}
+          {/* Success Banner (e.g. after password reset) */}
+          {successBanner && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 border border-green-200 mb-4 text-sm text-green-800">
+              <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
+              <p>{successBanner}</p>
             </div>
-
-            <div className="flex items-center gap-3 p-3 rounded-xl border border-[#1a6b3c]/30 bg-[#f5f9f6]">
-              <div className="w-9 h-9 rounded-lg bg-[#1a6b3c]/10 flex items-center justify-center flex-shrink-0">
-                <Building2 className="w-5 h-5 text-[#1a6b3c]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-gray-900 truncate">
-                  {selectedInst?.name || 'Jimma City Administration'}
-                </p>
-                <p className="text-xs text-gray-500 truncate">
-                  {selectedInst?.role || 'Government Institution'} • {selectedInst?.code || 'JIMMA'}
-                </p>
-              </div>
-            </div>
-          </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Institution / Department Selector Dropdown */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Department Preset
+                </label>
+                <span className="text-[10px] text-gray-400">Demo Persona</span>
+              </div>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <select
+                  value={selectedInstCode}
+                  onChange={handleDropdownChange}
+                  className="w-full pl-9 pr-9 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/20 focus:border-[#1a6b3c] focus:bg-white transition-colors appearance-none cursor-pointer"
+                >
+                  <option value="">-- Custom / Direct Credentials --</option>
+                  {DEMO_INSTITUTIONS.map((inst) => (
+                    <option key={inst.code} value={inst.code}>
+                      {inst.name} ({inst.badge})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+
             {/* Email */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5" htmlFor="email">
@@ -170,8 +272,11 @@ export default function LoginPage() {
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setSelectedInstCode('');
+                  }}
+                  placeholder="name@jimma.gov.et"
                   className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c] transition-colors"
                 />
               </div>
@@ -197,7 +302,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
                   aria-label={showPass ? 'Hide password' : 'Show password'}
                 >
                   {showPass ? (
@@ -209,18 +314,22 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Remember / Forgot */}
+            {/* Remember Me / Forgot Password */}
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
-                  className="w-4 h-4 rounded border-gray-300 text-[#1a6b3c] focus:ring-[#1a6b3c]"
+                  className="w-4 h-4 rounded border-gray-300 text-[#1a6b3c] focus:ring-[#1a6b3c] accent-[#1a6b3c] cursor-pointer"
                 />
-                <span className="text-sm text-gray-600">Remember me</span>
+                <span className="text-xs text-gray-600">Remember me</span>
               </label>
-              <button type="button" className="text-sm text-[#1a6b3c] hover:underline">
+              <button 
+                type="button" 
+                onClick={openForgotPassword}
+                className="text-xs font-semibold text-[#1a6b3c] hover:underline cursor-pointer"
+              >
                 Forgot Password?
               </button>
             </div>
@@ -229,7 +338,7 @@ export default function LoginPage() {
             {error && (
               <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200">
                 <CircleX className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <p className="text-sm text-red-700">{error}</p>
+                <p className="text-xs text-red-700">{error}</p>
               </div>
             )}
 
@@ -237,48 +346,23 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-[#1a6b3c] hover:bg-[#145230] text-white font-semibold rounded-lg text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              className="w-full py-2.5 bg-[#1a6b3c] hover:bg-[#145230] text-white font-semibold rounded-lg text-sm flex items-center justify-center gap-2 shadow-sm transition-all hover:shadow disabled:opacity-60 cursor-pointer"
             >
               {loading ? (
                 <Loader2 className="animate-spin w-4 h-4" />
               ) : (
                 <>
-                  Login
+                  Sign In
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="flex items-center gap-3 my-4">
-            <div className="flex-1 h-px bg-gray-200" />
-            <span className="text-xs text-gray-400">or</span>
-            <div className="flex-1 h-px bg-gray-200" />
-          </div>
-
-          {/* Google login (demo) */}
-          <button
-            type="button"
-            onClick={() => setError('Google login is not available in this demo.')}
-            className="w-full py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2 transition-colors"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-            Login with Google
-          </button>
-
-          {/* Security note */}
-          <div className="flex items-center gap-2 mt-5">
-            <ShieldCheck className="w-4 h-4 text-[#1a6b3c] flex-shrink-0" />
-            <p className="text-xs text-gray-500">
-              Secure access for authorized government and institution staff only
-            </p>
-          </div>
+          {/* Simple essential footer */}
+          <p className="mt-8 text-center text-xs text-gray-400">
+            FURKO CivicTech · Jimma City Administration
+          </p>
         </div>
 
         {/* ── Right: Visual panel ── */}
@@ -327,6 +411,194 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Forgot Password Modal ── */}
+      {showForgotModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative border border-gray-100">
+            {/* Close button */}
+            <button
+              onClick={() => setShowForgotModal(false)}
+              className="absolute right-4 top-4 text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-[#1a6b3c]/10 text-[#1a6b3c] flex items-center justify-center flex-shrink-0">
+                <KeyRound className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Reset Your Password</h3>
+                <p className="text-xs text-gray-500">
+                  {forgotStep === 1
+                    ? 'Step 1 of 2: Generate recovery code'
+                    : 'Step 2 of 2: Enter code and new password'}
+                </p>
+              </div>
+            </div>
+
+            {forgotError && (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200 mb-4 text-xs text-red-700">
+                <CircleX className="w-4 h-4 text-red-500 flex-shrink-0" />
+                <p>{forgotError}</p>
+              </div>
+            )}
+
+            {forgotStep === 1 ? (
+              <form onSubmit={handleSendRecoveryCode} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                    Account Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type="email"
+                      required
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="e.g. staff.road@jimma.gov.et"
+                      className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
+                    />
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-1.5">
+                    We will generate a 6-digit verification code for this account.
+                  </p>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(false)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={forgotLoading}
+                    className="px-5 py-2 bg-[#1a6b3c] hover:bg-[#145230] text-white rounded-lg text-xs font-semibold flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    {forgotLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <>
+                        <span>Send Recovery Code</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleResetPassword} className="space-y-3.5">
+                {/* Dev Code Helper Preview */}
+                {devCodePreview && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold">Demo Recovery Code:</p>
+                      <p className="font-mono text-base font-bold tracking-widest text-[#1a6b3c]">
+                        {devCodePreview}
+                      </p>
+                    </div>
+                    <span className="text-[10px] bg-emerald-200/80 px-2 py-0.5 rounded text-emerald-800 font-semibold">
+                      Auto-filled
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-gray-700">
+                      6-Digit Code
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setForgotStep(1)}
+                      className="text-[11px] text-[#1a6b3c] hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Resend code
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    required
+                    value={forgotCode}
+                    onChange={(e) => setForgotCode(e.target.value)}
+                    placeholder="Enter 6-digit code"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-center font-mono font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type={showNewPass ? 'text' : 'password'}
+                      required
+                      value={newPass}
+                      onChange={(e) => setNewPass(e.target.value)}
+                      placeholder="Minimum 8 characters"
+                      className="w-full pl-9 pr-10 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPass((s) => !s)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Confirm New Password
+                  </label>
+                  <div className="relative">
+                    <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type={showNewPass ? 'text' : 'password'}
+                      required
+                      value={confirmPass}
+                      onChange={(e) => setConfirmPass(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep(1)}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={forgotLoading}
+                    className="px-5 py-2 bg-[#1a6b3c] hover:bg-[#145230] text-white rounded-lg text-xs font-semibold flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    {forgotLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      'Update Password'
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

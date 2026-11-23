@@ -1,146 +1,278 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Filter, Inbox, Clock, CheckCircle, AlertCircle } from 'lucide-react';
-import ReportTable from '../../components/reports/ReportTable';
-import FilterBar from '../../components/reports/FilterBar';
-import LoadingSpinner from '../../components/ui/LoadingSpinner';
-import { getReports, REPORT_STATUS } from '../../services/reportService';
+import { useState, useMemo } from 'react';
+import { 
+  Search, 
+  Filter, 
+  Inbox, 
+  Clock, 
+  CheckCircle2, 
+  AlertCircle, 
+  RefreshCw, 
+  ShieldCheck, 
+  ClipboardCheck,
+  ChevronRight
+} from 'lucide-react';
+import ReportTable from '../../components/reports/ReportTable.jsx';
+import FilterBar from '../../components/reports/FilterBar.jsx';
+import LoadingSpinner from '../../components/ui/LoadingSpinner.jsx';
+import Breadcrumb from '../../components/ui/Breadcrumb.jsx';
+import { useApp } from '../../context/AppContext.jsx';
+import { REPORT_STATUS } from '../../services/reportService.js';
 
-const InboxPage = () => {
+export default function InboxPage() {
+  const { reports, reportsLoading, refreshReports } = useApp();
+
   const [activeTab, setActiveTab] = useState('new');
-  const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [allReports, setAllReports] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [filters, setFilters] = useState({
+    search: '',
+    status: '',
+    priority: '',
+    category: '',
+  });
 
-  // Fetch all reports on mount
-  useEffect(() => {
-    setLoading(true);
-    getReports()
-      .then((data) => setAllReports(data))
-      .catch((err) => console.error('Failed to load reports:', err))
-      .finally(() => setLoading(false));
-  }, []);
-
-  // Group reports by status
-  const reports = {
-    new: allReports.filter(r => r.status === REPORT_STATUS.NEW),
-    inProgress: allReports.filter(r => 
-      r.status === REPORT_STATUS.IN_PROGRESS || 
-      r.status === REPORT_STATUS.ASSIGNED ||
-      r.status === REPORT_STATUS.UNDER_REVIEW ||
-      r.status === REPORT_STATUS.ACCEPTED
-    ),
-    resolved: allReports.filter(r => r.status === REPORT_STATUS.RESOLVED)
-  };
+  // Categorize reports by workflow stage
+  const categorized = useMemo(() => {
+    return {
+      new: reports.filter((r) => 
+        r.status === REPORT_STATUS.NEW || 
+        r.status === REPORT_STATUS.ROUTED
+      ),
+      active: reports.filter((r) => 
+        r.status === REPORT_STATUS.UNDER_REVIEW ||
+        r.status === REPORT_STATUS.ACCEPTED ||
+        r.status === REPORT_STATUS.ASSIGNED ||
+        r.status === REPORT_STATUS.IN_PROGRESS
+      ),
+      awaitingReview: reports.filter((r) => 
+        r.status === REPORT_STATUS.SUBMITTED_FOR_REVIEW ||
+        r.status === 'submitted_for_review'
+      ),
+      resolved: reports.filter((r) => 
+        r.status === REPORT_STATUS.RESOLVED || 
+        r.status === REPORT_STATUS.REJECTED
+      ),
+    };
+  }, [reports]);
 
   const tabs = [
-    { id: 'new', label: 'New Reports', icon: Inbox, count: reports.new.length },
-    { id: 'inProgress', label: 'In Progress', icon: Clock, count: reports.inProgress.length },
-    { id: 'resolved', label: 'Resolved', icon: CheckCircle, count: reports.resolved.length }
+    { 
+      id: 'new', 
+      label: 'New Incidents', 
+      icon: Inbox, 
+      count: categorized.new.length,
+      badgeColor: 'bg-emerald-600 text-white'
+    },
+    { 
+      id: 'active', 
+      label: 'Active & In Progress', 
+      icon: Clock, 
+      count: categorized.active.length,
+      badgeColor: 'bg-blue-600 text-white'
+    },
+    { 
+      id: 'awaitingReview', 
+      label: 'Awaiting Review', 
+      icon: ClipboardCheck, 
+      count: categorized.awaitingReview.length,
+      badgeColor: 'bg-amber-500 text-white',
+      highlight: categorized.awaitingReview.length > 0
+    },
+    { 
+      id: 'resolved', 
+      label: 'Resolved & Closed', 
+      icon: CheckCircle2, 
+      count: categorized.resolved.length,
+      badgeColor: 'bg-gray-600 text-white'
+    },
   ];
 
-  const currentReports = reports[activeTab] || [];
+  // Apply search & extra filters to the active tab's list
+  const filteredReports = useMemo(() => {
+    let list = categorized[activeTab] || [];
 
-  if (loading) {
-    return <LoadingSpinner message="Loading inbox..." />;
+    if (filters.search) {
+      const q = filters.search.toLowerCase().trim();
+      list = list.filter((r) => 
+        r.id?.toLowerCase().includes(q) ||
+        r.title?.toLowerCase().includes(q) ||
+        r.description?.toLowerCase().includes(q) ||
+        r.category?.toLowerCase().includes(q) ||
+        r.location?.kebele?.toLowerCase().includes(q) ||
+        r.location?.address?.toLowerCase().includes(q) ||
+        r.location?.city?.toLowerCase().includes(q) ||
+        r.assigned_staff_name?.toLowerCase().includes(q)
+      );
+    }
+
+    if (filters.status) {
+      list = list.filter((r) => r.status === filters.status);
+    }
+
+    if (filters.priority) {
+      list = list.filter((r) => r.priority === filters.priority);
+    }
+
+    if (filters.category) {
+      list = list.filter((r) => r.category === filters.category);
+    }
+
+    return list;
+  }, [categorized, activeTab, filters]);
+
+  function handleClearFilters() {
+    setFilters({
+      search: '',
+      status: '',
+      priority: '',
+      category: '',
+    });
   }
 
+  const activeFiltersCount = [filters.status, filters.priority, filters.category].filter(Boolean).length;
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="space-y-6">
+      <Breadcrumb items={[{ label: 'Dispatch Inbox' }]} />
       {/* Page Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Report Inbox</h1>
-              <p className="text-sm text-gray-600 mt-1">
-                Manage and process citizen reports
-              </p>
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold text-gray-900">Department Dispatch Inbox</h1>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#1a6b3c]/10 text-[#1a6b3c] border border-[#1a6b3c]/20">
+                Live Stream
+              </span>
             </div>
-            
-            {/* Search Bar */}
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                <input
-                  type="text"
-                  placeholder="Search reports..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A651] focus:border-transparent w-80"
-                />
-              </div>
+            <p className="text-sm text-gray-500 mt-1">
+              Process, assign, and review civic grievance reports dispatched to your institution
+            </p>
+          </div>
+
+          {/* Quick Actions */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => refreshReports()}
+              disabled={reportsLoading}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
+              title="Refresh reports list"
+            >
+              <RefreshCw className={`w-4 h-4 text-gray-500 ${reportsLoading ? 'animate-spin text-[#1a6b3c]' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+
+            <button
+              onClick={() => setShowFilters((prev) => !prev)}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium border rounded-lg transition-colors cursor-pointer shadow-sm ${
+                showFilters || activeFiltersCount > 0
+                  ? 'bg-[#1a6b3c] text-white border-[#1a6b3c]'
+                  : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <Filter className="w-4 h-4" />
+              <span>Filters</span>
+              {activeFiltersCount > 0 && (
+                <span className="w-5 h-5 rounded-full bg-white text-[#1a6b3c] text-xs font-bold flex items-center justify-center">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Filter bar collapsible drawer */}
+        {showFilters && (
+          <div className="mt-5 pt-4 border-t border-gray-100">
+            <FilterBar
+              filters={filters}
+              onChange={setFilters}
+              onClear={handleClearFilters}
+            />
+          </div>
+        )}
+
+        {/* Workflow Navigation Tabs */}
+        <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t border-gray-100">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
               <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 px-4 py-2 border rounded-lg transition-colors ${
-                  showFilters
-                    ? 'bg-[#00A651] text-white border-[#00A651]'
-                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-[#1a5c35] text-white shadow-sm'
+                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200/80'
                 }`}
               >
-                <Filter className="w-5 h-5" />
-                Filters
-              </button>
-            </div>
-          </div>
-
-          {/* Filter Bar */}
-          {showFilters && (
-            <div className="mb-4">
-              <FilterBar />
-            </div>
-          )}
-
-          {/* Tabs */}
-          <div className="flex gap-2">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-[#00A651] text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-gray-500'}`} />
+                <span>{tab.label}</span>
+                <span
+                  className={`text-xs px-2 py-0.5 rounded-full font-bold leading-tight ${
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : tab.highlight
+                      ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                      : 'bg-gray-200 text-gray-700'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
-                  {tab.label}
-                  <span className={`px-2 py-0.5 text-xs rounded-full ${
-                    activeTab === tab.id
-                      ? 'bg-white text-[#00A651]'
-                      : 'bg-white text-gray-700'
-                  }`}>
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Reports Table */}
-      <div className="p-6">
-        <div className="bg-white rounded-lg shadow">
-          {currentReports.length > 0 ? (
-            <ReportTable reports={currentReports} showActions={true} />
-          ) : (
-            <div className="flex flex-col items-center justify-center py-16 text-gray-500">
-              <AlertCircle className="w-16 h-16 mb-4 text-gray-300" />
-              <p className="text-lg font-medium">No reports in this category</p>
-              <p className="text-sm text-gray-400 mt-1">
-                {activeTab === 'new' && 'New reports will appear here'}
-                {activeTab === 'inProgress' && 'Reports being worked on will appear here'}
-                {activeTab === 'resolved' && 'Completed reports will appear here'}
-              </p>
+      {/* Main Content Area */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        {reportsLoading ? (
+          <div className="py-16">
+            <LoadingSpinner message="Synchronizing reports with municipal registry..." />
+          </div>
+        ) : filteredReports.length > 0 ? (
+          <div>
+            <div className="px-6 py-3 bg-gray-50/70 border-b border-gray-100 flex items-center justify-between text-xs text-gray-500 font-medium">
+              <span>Showing {filteredReports.length} report{filteredReports.length !== 1 ? 's' : ''} in this stage</span>
+              {activeTab === 'awaitingReview' && (
+                <span className="text-amber-700 font-semibold flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Supervisor validation required for marked completions
+                </span>
+              )}
             </div>
-          )}
-        </div>
+            <ReportTable reports={filteredReports} />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-[#1a6b3c]/10 text-[#1a6b3c] flex items-center justify-center mb-4">
+              <Inbox className="w-8 h-8" />
+            </div>
+            <h3 className="text-base font-semibold text-gray-900">
+              {filters.search || activeFiltersCount > 0
+                ? 'No matching reports found'
+                : 'No reports currently in this stage'}
+            </h3>
+            <p className="text-sm text-gray-500 max-w-md mt-1 mb-5">
+              {filters.search || activeFiltersCount > 0
+                ? 'Try broadening your search term or clearing the active filters.'
+                : activeTab === 'new'
+                ? 'All new citizen grievances have been reviewed or assigned.'
+                : activeTab === 'awaitingReview'
+                ? 'No staff operatives have submitted completion proof pending your review.'
+                : 'Any citizen reports routed to this department will appear here automatically.'}
+            </p>
+            {(filters.search || activeFiltersCount > 0) && (
+              <button
+                onClick={handleClearFilters}
+                className="px-4 py-2 text-xs font-semibold text-[#1a6b3c] bg-[#1a6b3c]/10 hover:bg-[#1a6b3c]/20 rounded-lg transition-colors cursor-pointer"
+              >
+                Clear all active filters
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
-};
-
-export default InboxPage;
+}

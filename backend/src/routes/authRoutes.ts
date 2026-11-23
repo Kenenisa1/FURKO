@@ -15,4 +15,8 @@ router.post('/send-verification-otp', authController.sendVerificationOtp);
 // POST /api/v1/auth/verify-phone -> Verify phone using OTP code
 router.post('/verify-phone', authController.verifyPhone);
 
+// Password recovery endpoints
+router.post('/forgot-password', authController.forgotPassword);
+router.post('/reset-password', authController.resetPassword);
+
 export default router;

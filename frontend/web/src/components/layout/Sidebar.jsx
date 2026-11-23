@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ClipboardList,
   CheckCircle2,
+  Layers,
 } from 'lucide-react';
 import furkoLogo from '../../assets/furko-logo.png';
 
@@ -191,17 +192,12 @@ export default function Sidebar({ collapsed, onToggle }) {
             <NavItem
               to="/profile"
               icon={<Building2 className="w-5 h-5" />}
-              label="Institution Profile"
-            />
-            <NavItem
-              to="/categories"
-              icon={<Files className="w-5 h-5" />}
-              label="Routing Rules"
+              label="Bureau Profile"
             />
             <NavItem
               to="/settings"
               icon={<Settings className="w-5 h-5" />}
-              label="Settings"
+              label="Account & Preferences"
             />
           </>
         )}
