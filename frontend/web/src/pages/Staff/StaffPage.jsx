@@ -1,97 +1,105 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Breadcrumb from '../../components/ui/Breadcrumb.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import LoadingSpinner from '../../components/ui/LoadingSpinner.jsx';
-import EmptyState from '../../components/ui/EmptyState.jsx';
 import { getStaff, addStaff, updateStaff, deleteStaff, INSTITUTION_ROLES } from '../../services/staffService.js';
 import { getBranches } from '../../services/reportService.js';
 import { useApp } from '../../context/AppContext.jsx';
-import { Plus, Search, User, Loader2, Shield, MapPin, Briefcase } from 'lucide-react';
+import {
+  Plus, Search, User, Loader2, Shield, MapPin, Briefcase,
+  RefreshCw, AlertCircle, Users, CheckCircle2, XCircle,
+  Edit3, UserX, UserCheck, ChevronDown, ClipboardList,
+} from 'lucide-react';
 
-const BLANK_FORM = {
-  name: '',
-  role: 'institution_staff',
-  branch_id: '',
-  email: '',
-  phone: '',
-  status: 'Active',
-  password: '',
-};
-
-function StaffRoleBadge({ role }) {
-  if (role === 'institution_super_admin') {
+// ── Role badge ────────────────────────────────────────────────────────────────
+function RoleBadge({ role }) {
+  if (role === 'institution_super_admin')
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300">
-        <Shield className="w-3 h-3 text-amber-600" />
-        Super Admin
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+        <Shield className="w-3 h-3 text-amber-600" /> Super Admin
       </span>
     );
-  }
-  if (role === 'branch_manager') {
+  if (role === 'branch_manager')
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-        <Briefcase className="w-3 h-3 text-blue-500" />
-        Branch Manager
+        <Briefcase className="w-3 h-3 text-blue-500" /> Branch Manager
       </span>
     );
-  }
   return (
     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-      Staff Operative
+      Field Operative
     </span>
   );
 }
 
-function StaffStatusBadge({ status }) {
+// ── Status badge ──────────────────────────────────────────────────────────────
+function StatusBadge({ status }) {
   const isActive = status === 'Active' || status === true;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${
-        isActive
-          ? 'bg-green-50 text-green-700 border border-green-200'
-          : 'bg-gray-100 text-gray-500 border border-gray-200'
-      }`}
-    >
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${
+      isActive
+        ? 'bg-green-50 text-green-700 border border-green-200'
+        : 'bg-gray-100 text-gray-500 border border-gray-200'
+    }`}>
       <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-green-500' : 'bg-gray-400'}`} />
       {isActive ? 'Active' : 'Inactive'}
     </span>
   );
 }
 
+// ── Summary stat card ─────────────────────────────────────────────────────────
+function StatCard({ icon, label, value, color }) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-4 flex items-center gap-4">
+      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}>
+        {icon}
+      </div>
+      <div>
+        <p className="text-2xl font-bold text-gray-900 leading-none">{value}</p>
+        <p className="text-xs text-gray-500 mt-0.5">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+const BLANK_FORM = {
+  name: '', role: 'institution_staff', branch_id: '',
+  email: '', phone: '', status: 'Active', password: '',
+};
+
 export default function StaffPage() {
   const { showToast } = useApp();
-  const [staff, setStaff] = useState([]);
+  const [staff, setStaff]       = useState([]);
   const [branches, setBranches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [showModal, setShowModal] = useState(false);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState(null);
+  const [search, setSearch]     = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [showModal, setShowModal]   = useState(false);
   const [editTarget, setEditTarget] = useState(null);
-  const [form, setForm] = useState(BLANK_FORM);
-  const [saving, setSaving] = useState(false);
+  const [form, setForm]             = useState(BLANK_FORM);
+  const [saving, setSaving]         = useState(false);
 
   async function loadData() {
     setLoading(true);
+    setError(null);
     try {
       const [staffData, branchData] = await Promise.all([getStaff(), getBranches()]);
       setStaff(staffData);
       setBranches(branchData);
     } catch (err) {
-      showToast(err.message, 'error');
+      setError(err.message || 'Failed to load staff data.');
+      showToast(err.message || 'Failed to load staff data.', 'error');
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
   function openAdd() {
     setEditTarget(null);
-    setForm({
-      ...BLANK_FORM,
-      branch_id: branches[0]?.id || '',
-    });
+    setForm({ ...BLANK_FORM, branch_id: branches[0]?.id || '' });
     setShowModal(true);
   }
 
@@ -111,36 +119,28 @@ export default function StaffPage() {
 
   async function handleSave() {
     if (!form.name.trim() || !form.email.trim()) {
-      showToast('Please fill in required fields (Name and Email).', 'error');
+      showToast('Full name and email are required.', 'error');
       return;
     }
-
     setSaving(true);
     try {
       if (editTarget) {
-        const payload = {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          role: form.role,
-          branch_id: form.branch_id || null,
-          status: form.status,
-        };
-        const updated = await updateStaff(editTarget.id, payload);
+        const updated = await updateStaff(editTarget.id, {
+          name: form.name.trim(), email: form.email.trim(),
+          phone: form.phone.trim(), role: form.role,
+          branch_id: form.branch_id || null, status: form.status,
+        });
         setStaff((s) => s.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)));
         showToast('Staff member updated successfully.', 'success');
       } else {
-        const payload = {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          role: form.role,
+        const created = await addStaff({
+          name: form.name.trim(), email: form.email.trim(),
+          phone: form.phone.trim(), role: form.role,
           branch_id: form.branch_id || null,
           password: form.password || undefined,
-        };
-        const newMember = await addStaff(payload);
-        setStaff((s) => [newMember, ...s]);
-        showToast('Staff member account created successfully.', 'success');
+        });
+        setStaff((s) => [created, ...s]);
+        showToast('Staff account created successfully.', 'success');
       }
       setShowModal(false);
       loadData();
@@ -152,12 +152,10 @@ export default function StaffPage() {
   }
 
   async function handleToggleStatus(member) {
-    const isCurrentlyActive = member.status === 'Active';
-    const action = isCurrentlyActive ? 'deactivate' : 'reactivate';
-    if (!confirm(`Are you sure you want to ${action} ${member.name}?`)) return;
-
+    const isActive = member.status === 'Active';
+    if (!confirm(`${isActive ? 'Deactivate' : 'Reactivate'} ${member.name}?`)) return;
     try {
-      if (isCurrentlyActive) {
+      if (isActive) {
         await deleteStaff(member.id);
         showToast(`${member.name} deactivated.`, 'success');
       } else {
@@ -170,92 +168,171 @@ export default function StaffPage() {
     }
   }
 
-  const filtered = staff.filter((s) => {
-    if (!search) return true;
-    const q = search.toLowerCase();
+  // ── Stats ──────────────────────────────────────────────────────────────────
+  const stats = useMemo(() => ({
+    total:    staff.length,
+    active:   staff.filter((s) => s.status === 'Active').length,
+    inactive: staff.filter((s) => s.status !== 'Active').length,
+    admins:   staff.filter((s) => s.role === 'institution_super_admin').length,
+  }), [staff]);
+
+  // ── Filter ─────────────────────────────────────────────────────────────────
+  const filtered = useMemo(() => {
+    let list = [...staff];
+    if (roleFilter) list = list.filter((s) => s.role === roleFilter);
+    if (search) {
+      const q = search.toLowerCase();
+      list = list.filter((s) =>
+        s.name?.toLowerCase().includes(q) ||
+        s.email?.toLowerCase().includes(q) ||
+        s.branch_name?.toLowerCase().includes(q) ||
+        s.role?.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [staff, search, roleFilter]);
+
+  // ── Error State ────────────────────────────────────────────────────────────
+  if (!loading && error) {
     return (
-      s.name?.toLowerCase().includes(q) ||
-      s.email?.toLowerCase().includes(q) ||
-      s.branch_name?.toLowerCase().includes(q) ||
-      s.role?.toLowerCase().includes(q)
+      <div className="max-w-6xl mx-auto pb-12">
+        <Breadcrumb items={[{ label: 'Staff & RBAC' }]} />
+        <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-12 text-center">
+          <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-gray-800">Unable to Load Staff</h2>
+          <p className="text-sm text-gray-500 mt-1 mb-6">{error}</p>
+          <button
+            onClick={loadData}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a6b3c] text-white text-sm font-semibold rounded-lg hover:bg-[#145230] transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" /> Try Again
+          </button>
+        </div>
+      </div>
     );
-  });
+  }
 
   return (
     <div className="max-w-6xl mx-auto pb-12">
-      <Breadcrumb items={[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Staff Management' }]} />
+      <Breadcrumb items={[{ label: 'Staff & RBAC' }]} />
 
+      {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Institution Staff & RBAC</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Staff Management & RBAC</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Manage institutional personnel, branch allocations, roles, and report assignment privileges.
+            Manage personnel, branch assignments, roles, and report access privileges.
           </p>
         </div>
-        <button
-          onClick={openAdd}
-          className="flex items-center gap-2 px-4 py-2 bg-[#1a6b3c] hover:bg-[#145230] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add Staff Member
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors disabled:opacity-50"
+            title="Refresh staff list"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#1a6b3c]' : ''}`} />
+          </button>
+          <button
+            onClick={openAdd}
+            className="flex items-center gap-2 px-4 py-2 bg-[#1a6b3c] hover:bg-[#145230] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+          >
+            <Plus className="w-4 h-4" /> Add Staff Member
+          </button>
+        </div>
       </div>
 
+      {/* ── Stats Row ── */}
+      {!loading && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <StatCard icon={<Users className="w-5 h-5 text-[#1a6b3c]" />}         label="Total Staff"    value={stats.total}    color="bg-[#EBF5EE]" />
+          <StatCard icon={<CheckCircle2 className="w-5 h-5 text-green-600" />}   label="Active"         value={stats.active}   color="bg-green-50" />
+          <StatCard icon={<XCircle className="w-5 h-5 text-gray-400" />}         label="Inactive"       value={stats.inactive} color="bg-gray-100" />
+          <StatCard icon={<Shield className="w-5 h-5 text-amber-600" />}         label="Super Admins"   value={stats.admins}   color="bg-amber-50" />
+        </div>
+      )}
+
+      {/* ── Main Table Card ── */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        {/* Search & Filters */}
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-4">
-          <div className="relative max-w-sm w-full">
+
+        {/* Search & Filter Bar */}
+        <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Search by name, role, email, or branch..."
+              placeholder="Search by name, email, or branch..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
             />
           </div>
-          <div className="text-xs text-gray-500">
-            Total Staff: <span className="font-semibold text-gray-800">{staff.length}</span>
+
+          <div className="relative">
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="appearance-none pl-3 pr-8 py-2 border border-gray-200 rounded-lg text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c] cursor-pointer"
+            >
+              <option value="">All Roles</option>
+              {INSTITUTION_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
           </div>
+
+          <p className="text-xs text-gray-400 ml-auto whitespace-nowrap">
+            Showing <span className="font-semibold text-gray-700">{filtered.length}</span> of {staff.length}
+          </p>
         </div>
 
+        {/* Table Body */}
         {loading ? (
-          <LoadingSpinner />
+          <div className="py-20">
+            <LoadingSpinner message="Loading staff roster..." />
+          </div>
         ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={<User className="w-12 h-12" />}
-            title="No staff members found"
-            description="No staff match your current search criteria."
-          />
+          <div className="py-20 text-center">
+            <User className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+            {staff.length === 0 ? (
+              <>
+                <h3 className="text-base font-semibold text-gray-700">No staff members yet</h3>
+                <p className="text-sm text-gray-400 mt-1 mb-5">Add the first staff member to get started.</p>
+                <button
+                  onClick={openAdd}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#1a6b3c] text-white text-sm font-semibold rounded-lg hover:bg-[#145230] transition-colors"
+                >
+                  <Plus className="w-4 h-4" /> Add Staff Member
+                </button>
+              </>
+            ) : (
+              <>
+                <h3 className="text-base font-semibold text-gray-700">No results found</h3>
+                <p className="text-sm text-gray-400 mt-1">Try adjusting your search or role filter.</p>
+              </>
+            )}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50/60">
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 px-6">
-                    Staff Member
-                  </th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 px-4">
-                    Role & Permissions
-                  </th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 px-4">
-                    Branch
-                  </th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 px-4">
-                    Active Tasks
-                  </th>
-                  <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 px-4">
-                    Status
-                  </th>
-                  <th className="text-right text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 px-6">
-                    Actions
-                  </th>
+                  {['Staff Member', 'Role & Permissions', 'Branch', 'Workload', 'Status', ''].map((h, i) => (
+                    <th
+                      key={i}
+                      className={`text-xs font-semibold text-gray-500 uppercase tracking-wide py-3 ${i === 5 ? 'pr-6 text-right' : 'px-4 md:px-6 text-left'} ${i === 0 ? 'pl-6' : ''}`}
+                    >
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filtered.map((member) => (
-                  <tr key={member.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6">
+                  <tr key={member.id} className="hover:bg-gray-50/70 transition-colors group">
+                    {/* Staff Member */}
+                    <td className="py-4 pl-6 pr-4">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-[#1a6b3c] text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-sm">
                           {(member.name || 'U').charAt(0).toUpperCase()}
@@ -267,45 +344,59 @@ export default function StaffPage() {
                         </div>
                       </div>
                     </td>
+
+                    {/* Role */}
                     <td className="py-4 px-4">
-                      <StaffRoleBadge role={member.role} />
+                      <RoleBadge role={member.role} />
                     </td>
-                    <td className="py-4 px-4 text-gray-700">
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                        <span className="font-medium">{member.branch_name || 'Central Headquarter'}</span>
+
+                    {/* Branch */}
+                    <td className="py-4 px-4">
+                      <div className="flex items-center gap-1.5 text-xs text-gray-700">
+                        <MapPin className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                        <span className="font-medium">{member.branch_name || 'Central HQ'}</span>
                       </div>
                     </td>
+
+                    {/* Workload */}
                     <td className="py-4 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 bg-gray-100 rounded text-xs font-semibold text-gray-700">
-                          {member.activeReportsCount || 0} active
-                        </span>
-                        <span className="text-[11px] text-gray-400">
-                          ({member.reportsHandled || 0} total)
-                        </span>
+                        <ClipboardList className="w-3.5 h-3.5 text-gray-400" />
+                        <span className="text-xs font-semibold text-gray-800">{member.activeReportsCount || 0}</span>
+                        <span className="text-[11px] text-gray-400">active</span>
+                        <span className="text-[11px] text-gray-300">·</span>
+                        <span className="text-[11px] text-gray-400">{member.reportsHandled || 0} total</span>
                       </div>
                     </td>
+
+                    {/* Status */}
                     <td className="py-4 px-4">
-                      <StaffStatusBadge status={member.status} />
+                      <StatusBadge status={member.status} />
                     </td>
-                    <td className="py-4 px-6 text-right">
+
+                    {/* Actions */}
+                    <td className="py-4 pr-6 pl-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openEdit(member)}
-                          className="px-3 py-1.5 text-xs font-medium border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors opacity-0 group-hover:opacity-100"
+                          title="Edit"
                         >
-                          Edit
+                          <Edit3 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleToggleStatus(member)}
-                          className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors border ${
+                          title={member.status === 'Active' ? 'Deactivate' : 'Reactivate'}
+                          className={`p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100 ${
                             member.status === 'Active'
-                              ? 'border-red-200 text-red-600 hover:bg-red-50'
-                              : 'border-green-200 text-green-600 hover:bg-green-50'
+                              ? 'text-red-400 hover:text-red-600 hover:bg-red-50'
+                              : 'text-green-500 hover:text-green-700 hover:bg-green-50'
                           }`}
                         >
-                          {member.status === 'Active' ? 'Deactivate' : 'Reactivate'}
+                          {member.status === 'Active'
+                            ? <UserX className="w-3.5 h-3.5" />
+                            : <UserCheck className="w-3.5 h-3.5" />
+                          }
                         </button>
                       </div>
                     </td>
@@ -317,7 +408,7 @@ export default function StaffPage() {
         )}
       </div>
 
-      {/* Add / Edit Modal */}
+      {/* ── Add / Edit Modal ── */}
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
@@ -325,6 +416,7 @@ export default function StaffPage() {
         maxWidth="max-w-lg"
       >
         <div className="space-y-4">
+          {/* Name */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Full Name <span className="text-red-500">*</span>
@@ -338,6 +430,7 @@ export default function StaffPage() {
             />
           </div>
 
+          {/* Role + Branch */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -346,33 +439,29 @@ export default function StaffPage() {
               <select
                 value={form.role}
                 onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c] bg-white"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 bg-white"
               >
                 {INSTITUTION_ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
+                  <option key={r.value} value={r.value}>{r.label}</option>
                 ))}
               </select>
             </div>
-
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Assigned Branch</label>
               <select
                 value={form.branch_id}
                 onChange={(e) => setForm((f) => ({ ...f, branch_id: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c] bg-white"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 bg-white"
               >
                 <option value="">Central / Unassigned</option>
                 {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.code})
-                  </option>
+                  <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
                 ))}
               </select>
             </div>
           </div>
 
+          {/* Email */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Email Address <span className="text-red-500">*</span>
@@ -386,6 +475,7 @@ export default function StaffPage() {
             />
           </div>
 
+          {/* Phone */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
             <input
@@ -397,26 +487,31 @@ export default function StaffPage() {
             />
           </div>
 
+          {/* Password (add only) */}
           {!editTarget && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Initial Password (Optional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Initial Password
+                <span className="text-gray-400 font-normal ml-1">(optional — defaults to system password)</span>
+              </label>
               <input
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                placeholder="Leave blank for secure default (FurkoStaffJimma2026!)"
+                placeholder="Leave blank for secure default"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
               />
             </div>
           )}
 
+          {/* Status (edit only) */}
           {editTarget && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Account Status</label>
               <select
                 value={form.status}
                 onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c] bg-white"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 bg-white"
               >
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
@@ -425,6 +520,7 @@ export default function StaffPage() {
           )}
         </div>
 
+        {/* Modal Actions */}
         <div className="flex gap-3 justify-end mt-6 pt-4 border-t border-gray-100">
           <button
             onClick={() => setShowModal(false)}
