@@ -116,21 +116,9 @@ export const ReviewSubmitScreen: React.FC<Props> = ({ navigation, route }) => {
     );
   };
 
-  const doSubmit = async () => {
+  const doSubmit = async (allowDuplicate = false) => {
     setIsSubmitting(true);
     try {
-      let uploadedPhotoUrl = photoUri || undefined;
-      if (photoUri && (photoUri.startsWith('file:') || photoUri.startsWith('content:'))) {
-        try {
-          const serverUrl = await ReportsApi.uploadEvidence(photoUri);
-          if (serverUrl) {
-            uploadedPhotoUrl = serverUrl;
-          }
-        } catch (uploadError) {
-          console.warn('[ReviewSubmit] Evidence photo upload failed, sending fallback:', uploadError);
-        }
-      }
-
       const report = await ReportsApi.submitReport({
         category_id: categoryId,
         title: title.trim(),
@@ -139,8 +127,9 @@ export const ReviewSubmitScreen: React.FC<Props> = ({ navigation, route }) => {
         longitude: coords?.longitude ?? 36.8344,
         address_text: addressText || 'Jimma City, Oromia Region',
         landmark: landmark?.trim() || undefined,
-        photo_url: uploadedPhotoUrl,
+        photo_url: photoUri || undefined,
         urgency,
+        allow_duplicate: allowDuplicate,
       });
       setIsSubmitting(false);
       setSubmittedReport(report);
@@ -159,8 +148,24 @@ export const ReviewSubmitScreen: React.FC<Props> = ({ navigation, route }) => {
           useNativeDriver: true,
         }),
       ]).start();
-    } catch {
+    } catch (err: any) {
       setIsSubmitting(false);
+      if (err?.response?.status === 409 && err?.response?.data?.code === 'POTENTIAL_DUPLICATE') {
+        const dup = err.response.data.existing_report;
+        Alert.alert(
+          'Similar Report Already Exists',
+          `A similar active report (${dup?.tracking_number || 'nearby'}) was already submitted ${dup?.distance_meters ?? 0}m from here: "${dup?.title || ''}".\n\nDo you still want to submit a new report?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Submit Anyway',
+              style: 'default',
+              onPress: () => doSubmit(true),
+            },
+          ]
+        );
+        return;
+      }
       Alert.alert('Submission Failed', 'Could not send your report. Please try again.');
     }
   };

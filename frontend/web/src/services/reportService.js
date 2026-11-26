@@ -77,8 +77,14 @@ function normalizeReport(r) {
     branchCode: r.branch_code ?? '—',
     assignedStaffName: r.assigned_staff_name ?? null,
     assignedStaffPhone: r.assigned_staff_phone ?? null,
-    // Photos
-    photos: r.photos ?? [],
+    // Photos & Attachments
+    photos: Array.isArray(r.photos) && r.photos.length > 0
+      ? r.photos
+      : r.photo_url
+      ? [r.photo_url]
+      : [],
+    attachments: Array.isArray(r.attachments) ? r.attachments : [],
+    nearbyDuplicates: Array.isArray(r.nearby_duplicates) ? r.nearby_duplicates : [],
   };
 }
 

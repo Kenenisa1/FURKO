@@ -417,9 +417,23 @@ export const ReportsApi = {
     return undefined;
   },
 
-  submitReport: async (payload: SubmitReportPayload): Promise<Report> => {
+  submitReport: async (payload: SubmitReportPayload & { allow_duplicate?: boolean }): Promise<Report> => {
+    let finalPhotoUrl = payload.photo_url;
+    if (finalPhotoUrl && (finalPhotoUrl.startsWith('file:') || finalPhotoUrl.startsWith('content:'))) {
+      try {
+        const uploadedUrl = await ReportsApi.uploadEvidence(finalPhotoUrl);
+        finalPhotoUrl = uploadedUrl || undefined;
+      } catch (uploadErr) {
+        console.warn('[ReportsApi] Cloudinary/evidence upload failed before submit:', uploadErr);
+        finalPhotoUrl = undefined;
+      }
+    }
+
     try {
-      const response = await apiClient.post('/reports', payload);
+      const response = await apiClient.post('/reports', {
+        ...payload,
+        photo_url: finalPhotoUrl,
+      });
       const reportData = response.data?.data || response.data?.report || response.data;
       if (reportData) {
         const enriched: Report = {
@@ -429,7 +443,10 @@ export const ReportsApi = {
         mockReports.unshift(enriched);
         return enriched;
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.response?.status === 409 && err?.response?.data?.code === 'POTENTIAL_DUPLICATE') {
+        throw err;
+      }
       console.warn('Network report submission failed, falling back to local simulation:', err);
     }
 
@@ -476,21 +493,30 @@ export const ReportsApi = {
     const formData = new FormData();
     const filename = localUri.split('/').pop() || `evidence_${Date.now()}.jpg`;
     const match = /\.(\w+)$/.exec(filename);
-    const type = match ? `image/${match[1].toLowerCase()}` : 'image/jpeg';
+    const ext = match ? match[1].toLowerCase() : 'jpg';
+    const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
 
     formData.append('file', {
-      uri: Platform.OS === 'android' ? localUri : localUri.replace('file://', ''),
+      uri: localUri,
       name: filename,
       type,
     } as any);
 
-    const res = await apiClient.post('/evidence/upload', formData, {
+    const baseUrl = apiClient.defaults.baseURL || '';
+    const token = await AsyncStorage.getItem('auth_token');
+    const res = await fetch(`${baseUrl}/evidence/upload`, {
+      method: 'POST',
       headers: {
-        'Content-Type': 'multipart/form-data',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
+      body: formData,
     });
 
-    return res.data?.data?.file_url || res.data?.file_url || res.data?.data?.file_name;
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json?.error?.message || json?.message || `Upload failed (${res.status})`);
+    }
+    return json?.data?.file_url || json?.file_url || '';
   },
 
   submitFeedback: async (

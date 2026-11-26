@@ -70,22 +70,31 @@ export class EvidenceService {
 
     // Attempt to persist to database if reports and attachments tables exist
     try {
-      await query(
-        `INSERT INTO attachments 
-         (id, report_id, uploaded_by_user_id, file_name, file_url, file_type, mime_type, file_size, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          attachment.id,
-          attachment.report_id,
-          attachment.uploaded_by_user_id,
-          attachment.file_name,
-          attachment.file_url,
-          attachment.file_type,
-          attachment.mime_type,
-          attachment.file_size,
-          attachment.created_at,
-        ]
-      );
+      const existingAttach = reportId
+        ? await query(
+            `SELECT id FROM attachments WHERE report_id = $1 AND file_url = $2 LIMIT 1`,
+            [reportId, fileUrl]
+          )
+        : { rowCount: 0 };
+
+      if (!existingAttach.rowCount) {
+        await query(
+          `INSERT INTO attachments 
+           (id, report_id, uploaded_by_user_id, file_name, file_url, file_type, mime_type, file_size, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            attachment.id,
+            attachment.report_id,
+            attachment.uploaded_by_user_id,
+            attachment.file_name,
+            attachment.file_url,
+            attachment.file_type,
+            attachment.mime_type,
+            attachment.file_size,
+            attachment.created_at,
+          ]
+        );
+      }
 
       // If attached directly to a report, optionally update the report's photo_url
       if (reportId && fileType === 'evidence') {

@@ -257,7 +257,6 @@ export default function ReportDetailsPage() {
       {/* Breadcrumb */}
       <Breadcrumb
         items={[
-          { label: 'Dashboard', to: '/dashboard' },
           { label: 'Reports', to: '/reports' },
           { label: report.tracking_number || report.id },
         ]}
@@ -283,6 +282,36 @@ export default function ReportDetailsPage() {
           Back
         </button>
       </div>
+
+      {/* Possible Duplicate Warning Banner */}
+      {report.nearbyDuplicates?.length > 0 && (
+        <div className="mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-bold text-amber-900">
+                {report.nearbyDuplicates.length} Possible Duplicate / Nearby Report{report.nearbyDuplicates.length > 1 ? 's' : ''} Detected
+              </h3>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Other reports in the same category were submitted within 100m over the last 14 days:
+              </p>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {report.nearbyDuplicates.map((dup) => (
+                  <button
+                    key={dup.id}
+                    onClick={() => navigate(`/reports/${dup.id}`)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-xs font-medium text-amber-900 hover:bg-amber-100 transition-colors"
+                  >
+                    <span className="font-mono font-bold text-[#1a6b3c]">{dup.tracking_number}</span>
+                    <span className="truncate max-w-[160px]">{dup.title}</span>
+                    <span className="text-[10px] text-amber-600">({dup.distance_meters}m · {dup.status})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -329,6 +358,7 @@ export default function ReportDetailsPage() {
                   ? [report.photo_url]
                   : []
               }
+              attachments={report.attachments || []}
             />
           </div>
 

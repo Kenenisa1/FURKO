@@ -6,7 +6,19 @@ import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
 export const ReportController = {
   async create(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const { category_id, title, description, latitude, longitude, address_text, landmark, urgency, sub_issue, photo_url } = req.body;
+    const {
+      category_id,
+      title,
+      description,
+      latitude,
+      longitude,
+      address_text,
+      landmark,
+      urgency,
+      sub_issue,
+      photo_url,
+      allow_duplicate,
+    } = req.body;
     const citizenId = req.user?.userId;
 
     if (!citizenId) {
@@ -69,6 +81,70 @@ export const ReportController = {
         } else {
           await client.query('ROLLBACK');
           res.status(400).json({ error: 'No active category found.' });
+          return;
+        }
+      }
+
+      // 1b. Idempotency & Duplicate Prevention
+      const cleanTitle = title.trim();
+      const recentSameCitizen = await client.query(
+        `SELECT r.*, c.name AS category_name, l.latitude, l.longitude, l.address_text, l.landmark
+         FROM reports r
+         LEFT JOIN categories c ON c.id = r.category_id
+         LEFT JOIN locations l ON l.id = r.location_id
+         WHERE r.citizen_id = $1
+           AND r.category_id = $2
+           AND LOWER(TRIM(r.title)) = LOWER($3)
+           AND r.submitted_at > NOW() - INTERVAL '2 minutes'
+         ORDER BY r.submitted_at DESC
+         LIMIT 1`,
+        [citizenId, resolvedCategoryId, cleanTitle]
+      );
+
+      if (recentSameCitizen.rowCount && recentSameCitizen.rowCount > 0) {
+        await client.query('ROLLBACK');
+        const existing = recentSameCitizen.rows[0];
+        res.status(200).json({
+          success: true,
+          duplicate_prevented: true,
+          message: 'Report already submitted.',
+          report: existing,
+          data: existing,
+        });
+        return;
+      }
+
+      if (!allow_duplicate) {
+        const nearbyDuplicate = await client.query(
+          `SELECT r.id, r.tracking_number, r.title, r.status, r.submitted_at,
+                  ROUND(ST_Distance(
+                    l.geom::geography,
+                    ST_SetSRID(ST_MakePoint($2::double precision, $1::double precision), 4326)::geography
+                  ))::int AS distance_meters
+           FROM reports r
+           JOIN locations l ON l.id = r.location_id
+           WHERE r.category_id = $3
+             AND r.status NOT IN ('resolved', 'rejected')
+             AND r.submitted_at > NOW() - INTERVAL '7 days'
+             AND ST_DWithin(
+               l.geom::geography,
+               ST_SetSRID(ST_MakePoint($2::double precision, $1::double precision), 4326)::geography,
+               50
+             )
+           ORDER BY distance_meters ASC
+           LIMIT 1`,
+          [Number(latitude), Number(longitude), resolvedCategoryId]
+        );
+
+        if (nearbyDuplicate.rowCount && nearbyDuplicate.rowCount > 0) {
+          await client.query('ROLLBACK');
+          const dup = nearbyDuplicate.rows[0];
+          res.status(409).json({
+            success: false,
+            code: 'POTENTIAL_DUPLICATE',
+            message: `A similar active report (${dup.tracking_number}) already exists ${dup.distance_meters}m away.`,
+            existing_report: dup,
+          });
           return;
         }
       }
@@ -138,13 +214,20 @@ export const ReportController = {
       const trackingNumber = `FRK-${randomUUID().slice(0, 8).toUpperCase()}`;
       const reportPriority = urgency === 'emergency' ? 'urgent' : (urgency === 'high' ? 'high' : 'medium');
 
+      // Only persist valid remote/server URLs (never local phone file:// or content:// URIs)
+      const validPhotoUrl =
+        typeof photo_url === 'string' &&
+        (photo_url.startsWith('https://') || photo_url.startsWith('http://') || photo_url.startsWith('/uploads/'))
+          ? photo_url.trim()
+          : null;
+
       const report = await client.query(
         `INSERT INTO reports
            (tracking_number, citizen_id, category_id, location_id, current_institution_id,
-            title, description, status, priority, urgency)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'submitted', $8, $9)
+            title, description, status, priority, urgency, photo_url)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'submitted', $8, $9, $10)
          RETURNING id, tracking_number, citizen_id, category_id, location_id, current_institution_id,
-                   title, description, status, priority, urgency, submitted_at`,
+                   title, description, status, priority, urgency, photo_url, submitted_at`,
         [
           trackingNumber,
           citizenId,
@@ -155,6 +238,7 @@ export const ReportController = {
           description.trim(),
           reportPriority,
           urgency || 'medium',
+          validPhotoUrl,
         ]
       );
 
@@ -177,11 +261,11 @@ export const ReportController = {
       }
 
       // 7. Optional Photo / Evidence Attachment
-      if (photo_url) {
+      if (validPhotoUrl) {
         await client.query(
           `INSERT INTO attachments (report_id, uploaded_by_user_id, file_name, file_url, file_type)
            VALUES ($1, $2, 'report_evidence.jpg', $3, 'evidence')`,
-          [createdReport.id, citizenId, photo_url]
+          [createdReport.id, citizenId, validPhotoUrl]
         );
       }
 

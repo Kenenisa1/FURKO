@@ -267,9 +267,47 @@ export const InstitutionWorkflowController = {
         [reportRow.id]
       );
 
-      const photos = attachRes.rows.map((a: any) => a.file_url);
+      const photos: string[] = [];
+      for (const a of attachRes.rows) {
+        if (a.file_url && !photos.includes(a.file_url)) {
+          photos.push(a.file_url);
+        }
+      }
       if (reportRow.photo_url && !photos.includes(reportRow.photo_url)) {
         photos.unshift(reportRow.photo_url);
+      }
+
+      // Fetch potential nearby duplicate reports (same category within 100m, last 14 days)
+      let nearbyDuplicates: any[] = [];
+      if (reportRow.latitude && reportRow.longitude && reportRow.category_id) {
+        const dupRes = await pool.query(
+          `SELECT r.id, r.tracking_number, r.title, r.status, r.priority, r.submitted_at,
+                  ROUND(ST_Distance(
+                    l.geom::geography,
+                    ST_SetSRID(ST_MakePoint($2::double precision, $1::double precision), 4326)::geography
+                  ))::int AS distance_meters
+           FROM reports r
+           JOIN locations l ON l.id = r.location_id
+           WHERE r.id != $3
+             AND r.category_id = $4
+             AND r.current_institution_id = $5
+             AND r.submitted_at > NOW() - INTERVAL '14 days'
+             AND ST_DWithin(
+               l.geom::geography,
+               ST_SetSRID(ST_MakePoint($2::double precision, $1::double precision), 4326)::geography,
+               100
+             )
+           ORDER BY distance_meters ASC, r.submitted_at DESC
+           LIMIT 5`,
+          [
+            Number(reportRow.latitude),
+            Number(reportRow.longitude),
+            reportRow.id,
+            reportRow.category_id,
+            reportRow.current_institution_id,
+          ]
+        );
+        nearbyDuplicates = dupRes.rows;
       }
 
       const detailedReport = {
@@ -278,6 +316,7 @@ export const InstitutionWorkflowController = {
         attachments: attachRes.rows,
         history: historyRes.rows,
         transfers: transfersRes.rows,
+        nearby_duplicates: nearbyDuplicates,
         submittedBy: {
           name: reportRow.citizen_name || 'Citizen Reporter',
           phone: reportRow.citizen_phone || '—',
