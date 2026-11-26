@@ -524,13 +524,15 @@ export default function InstitutionProfilePage() {
                 Physical depots, field stations, and branch offices responsible for direct municipal maintenance.
               </p>
             </div>
-            <button
-              onClick={() => setAddBranchModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#008744] hover:bg-[#007038] text-white text-xs font-bold rounded-xl shadow-sm transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              Add Branch
-            </button>
+            {isSuperAdmin && (
+              <button
+                onClick={() => setAddBranchModalOpen(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#008744] hover:bg-[#007038] text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                Add Branch
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -656,7 +658,7 @@ export default function InstitutionProfilePage() {
               to="/staff"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1E6FE0] hover:bg-[#1754AB] text-white text-xs font-bold rounded-xl transition-all"
             >
-              Manage Users & RBAC →
+              Manage Staff & Roles →
             </Link>
           </div>
 

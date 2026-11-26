@@ -85,8 +85,8 @@ export default function StaffPage() {
     setError(null);
     try {
       const [staffData, branchData] = await Promise.all([getStaff(), getBranches()]);
-      setStaff(staffData);
-      setBranches(branchData);
+      setStaff(Array.isArray(staffData) ? staffData : []);
+      setBranches(Array.isArray(branchData) ? branchData : []);
     } catch (err) {
       setError(err.message || 'Failed to load staff data.');
       showToast(err.message || 'Failed to load staff data.', 'error');
@@ -196,7 +196,7 @@ export default function StaffPage() {
   if (!loading && error) {
     return (
       <div className="max-w-6xl mx-auto pb-12">
-        <Breadcrumb items={[{ label: 'Staff & RBAC' }]} />
+        <Breadcrumb items={[{ label: 'Staff & Roles' }]} />
         <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-12 text-center">
           <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-3" />
           <h2 className="text-lg font-bold text-gray-800">Unable to Load Staff</h2>
@@ -214,14 +214,14 @@ export default function StaffPage() {
 
   return (
     <div className="max-w-6xl mx-auto pb-12">
-      <Breadcrumb items={[{ label: 'Staff & RBAC' }]} />
+      <Breadcrumb items={[{ label: 'Staff & Roles' }]} />
 
       {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Staff Management & RBAC</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Staff & Roles</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Manage personnel, branch assignments, roles, and report access privileges.
+            Manage institutional personnel, branch assignments, and access roles.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -376,26 +376,26 @@ export default function StaffPage() {
 
                     {/* Actions */}
                     <td className="py-4 pr-6 pl-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           onClick={() => openEdit(member)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors opacity-0 group-hover:opacity-100"
-                          title="Edit"
+                          className="p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors"
+                          title="Edit staff member"
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
+                          <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleToggleStatus(member)}
                           title={member.status === 'Active' ? 'Deactivate' : 'Reactivate'}
-                          className={`p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100 ${
+                          className={`p-1.5 rounded-lg transition-colors ${
                             member.status === 'Active'
-                              ? 'text-red-400 hover:text-red-600 hover:bg-red-50'
-                              : 'text-green-500 hover:text-green-700 hover:bg-green-50'
+                              ? 'text-red-500 hover:text-red-700 hover:bg-red-50'
+                              : 'text-green-600 hover:text-green-700 hover:bg-green-50'
                           }`}
                         >
                           {member.status === 'Active'
-                            ? <UserX className="w-3.5 h-3.5" />
-                            : <UserCheck className="w-3.5 h-3.5" />
+                            ? <UserX className="w-4 h-4" />
+                            : <UserCheck className="w-4 h-4" />
                           }
                         </button>
                       </div>

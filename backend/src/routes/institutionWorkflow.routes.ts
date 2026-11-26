@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyToken } from '../middleware/authMiddleware';
-import { requirePermission } from '../middleware/rbacMiddleware';
+import { requirePermission, requireInstitutionAdmin } from '../middleware/rbacMiddleware';
 import { InstitutionWorkflowController } from '../controllers/institutionWorkflow.controller';
 
 const router = Router();
@@ -9,12 +9,9 @@ const router = Router();
 router.get('/', InstitutionWorkflowController.listInstitutions);
 router.get('/list', InstitutionWorkflowController.listInstitutions);
 
-// Institution profile
+// Institution profile (must come before /:id)
 router.get('/profile', verifyToken, requirePermission('institutions.view'), InstitutionWorkflowController.getProfile);
-router.put('/profile', verifyToken, requirePermission('institutions.manage'), InstitutionWorkflowController.updateProfile);
-router.get('/:id', verifyToken, requirePermission('institutions.view'), InstitutionWorkflowController.getProfile);
-router.put('/:id', verifyToken, requirePermission('institutions.manage'), InstitutionWorkflowController.updateProfile);
-router.post('/:id/toggle-status', verifyToken, requirePermission('institutions.manage'), InstitutionWorkflowController.toggleStatus);
+router.put('/profile', verifyToken, requireInstitutionAdmin, InstitutionWorkflowController.updateProfile);
 
 // Staff management
 router.get('/staff', verifyToken, requirePermission('staff.view'), InstitutionWorkflowController.getStaff);
@@ -44,5 +41,10 @@ router.post('/transfers/:transferId/review', verifyToken, requirePermission('rep
 
 // Audit logs
 router.get('/audit', verifyToken, requirePermission('reports.view_audit'), InstitutionWorkflowController.getAuditLogs);
+
+// Parameterized institution routes (keep last so named routes like /staff, /branches, /reports are never shadowed)
+router.get('/:id', verifyToken, requirePermission('institutions.view'), InstitutionWorkflowController.getProfile);
+router.put('/:id', verifyToken, requirePermission('institutions.manage'), InstitutionWorkflowController.updateProfile);
+router.post('/:id/toggle-status', verifyToken, requirePermission('institutions.manage'), InstitutionWorkflowController.toggleStatus);
 
 export default router;
