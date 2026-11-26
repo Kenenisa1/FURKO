@@ -199,6 +199,25 @@ export async function submitCompletion(id, { notes, proofUrl }) {
   return json;
 }
 
+export async function uploadReportEvidence(reportId, file, fileType = 'evidence') {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('file_type', fileType);
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE}/reports/${reportId}/evidence`, {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    throw new Error(json?.error?.message || json?.message || `Upload failed: ${res.status}`);
+  }
+  return json.data;
+}
+
 export async function reviewCompletion(id, { decision, comment, resolutionNotes }) {
   const json = await apiFetch(`/institutions/reports/${id}/review-completion`, {
     method: 'POST',

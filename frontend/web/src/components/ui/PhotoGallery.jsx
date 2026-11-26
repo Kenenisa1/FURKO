@@ -287,14 +287,13 @@ export default function PhotoGallery({ photos = [], attachments = [] }) {
                 <Camera className="w-12 h-12 text-[#1a6b3c] mx-auto mb-3" />
                 <h3 className="text-base font-bold text-gray-900 mb-1">
                   {isLocalDeviceUri(visibleItems[lightbox].url)
-                    ? 'Legacy Mobile Local Reference'
+                    ? 'Legacy Mobile Local Photo'
                     : 'Image Unavailable'}
                 </h3>
-                <p className="text-xs text-gray-500 mb-3 font-mono break-all bg-gray-50 p-2 rounded-lg border border-gray-200">
-                  {visibleItems[lightbox].url}
-                </p>
-                <p className="text-xs text-gray-400">
-                  This report was submitted with a local device path before cloud upload sync was enforced.
+                <p className="text-xs text-gray-500 mt-1">
+                  {isLocalDeviceUri(visibleItems[lightbox].url)
+                    ? 'This report was submitted with a local phone file path before Cloudinary cloud upload was enabled. New reports upload directly to Cloudinary.'
+                    : 'This image could not be loaded from the remote server.'}
                 </p>
               </div>
             ) : (

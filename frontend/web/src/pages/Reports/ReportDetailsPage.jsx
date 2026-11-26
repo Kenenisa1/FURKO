@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext.jsx';
 import {
-  acceptReport, redirectReport, rejectReport, getReportById, getInstitutions,
+  acceptReport, redirectReport, rejectReport, getReportById, getInstitutions, uploadReportEvidence,
 } from '../../services/reportService.js';
 import { REPORT_STATUS } from '../../services/reportService.js';
 import { isInstitutionSuperAdmin, isInstitutionStaff } from '../../services/authService.js';
@@ -32,6 +32,8 @@ import {
   SendHorizontal,
   ArrowRightLeft,
   ClipboardCheck,
+  AlertCircle,
+  Upload,
 } from 'lucide-react';
 
 function formatDateTime(iso) {
@@ -132,6 +134,7 @@ export default function ReportDetailsPage() {
   const [institutions, setInstitutions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Modal visibility
   const [showAcceptModal, setShowAcceptModal] = useState(false);
@@ -152,6 +155,22 @@ export default function ReportDetailsPage() {
       setReport(r);
       updateReportInState(r);
     });
+  }
+
+  async function handlePhotoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file || !report) return;
+    setUploadingPhoto(true);
+    try {
+      await uploadReportEvidence(report.id, file, 'evidence');
+      await reloadReport();
+      showToast('Photo uploaded to Cloudinary successfully.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to upload photo.', 'error');
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = '';
+    }
   }
 
   useEffect(() => {
@@ -349,7 +368,14 @@ export default function ReportDetailsPage() {
 
           {/* Photos */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-base font-semibold text-gray-900 mb-4">Photos & Evidence</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-gray-900">Photos & Evidence</h2>
+              <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#1a6b3c]/30 text-[#1a6b3c] bg-[#EBF5EE]/60 hover:bg-[#EBF5EE] transition-colors cursor-pointer ${uploadingPhoto ? 'opacity-50 pointer-events-none' : ''}`}>
+                {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingPhoto ? 'Uploading...' : 'Upload Photo'}</span>
+                <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" disabled={uploadingPhoto} />
+              </label>
+            </div>
             <PhotoGallery
               photos={
                 report.photos && report.photos.length > 0

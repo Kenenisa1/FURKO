@@ -1,13 +1,28 @@
 import { useState } from 'react';
 import Modal from '../../../components/ui/Modal.jsx';
-import { submitCompletion } from '../../../services/reportService.js';
-import { Loader2, SendHorizontal, Image as ImageIcon } from 'lucide-react';
+import { submitCompletion, uploadReportEvidence } from '../../../services/reportService.js';
+import { Loader2, SendHorizontal, Upload, X, CheckCircle2 } from 'lucide-react';
 
 export default function SubmitCompletionModal({ isOpen, onClose, report, onSubmitted }) {
   const [notes, setNotes] = useState('');
-  const [proofUrl, setProofUrl] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  function handleFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setError('');
+  }
+
+  function clearFile() {
+    setSelectedFile(null);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl('');
+  }
 
   async function handleSubmit() {
     if (!notes.trim()) {
@@ -18,10 +33,18 @@ export default function SubmitCompletionModal({ isOpen, onClose, report, onSubmi
     setError('');
     setLoading(true);
     try {
+      let uploadedUrl;
+      if (selectedFile) {
+        const uploaded = await uploadReportEvidence(report.id, selectedFile, 'resolution_proof');
+        uploadedUrl = uploaded?.file_url;
+      }
+
       await submitCompletion(report.id, {
         notes: notes.trim(),
-        proofUrl: proofUrl.trim() || undefined,
+        proofUrl: uploadedUrl,
       });
+      clearFile();
+      setNotes('');
       onSubmitted();
       onClose();
     } catch (err) {
@@ -47,8 +70,8 @@ export default function SubmitCompletionModal({ isOpen, onClose, report, onSubmi
       </div>
 
       <p className="text-xs text-gray-600 mb-4">
-        As the assigned staff operative, submit your field resolution notes and photographic evidence.
-        An Institution Super Admin will review your submission before authoritative closure.
+        As the assigned staff operative, submit your field resolution notes and photographic proof.
+        An Institution Super Admin will review your submission before closure.
       </p>
 
       <div className="space-y-4">
@@ -66,17 +89,40 @@ export default function SubmitCompletionModal({ isOpen, onClose, report, onSubmi
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5">
-            <ImageIcon className="w-4 h-4 text-gray-500" />
-            Completion Evidence Photo URL (Optional)
+          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            Resolution Proof Photo (Uploads to Cloudinary)
           </label>
-          <input
-            type="url"
-            value={proofUrl}
-            onChange={(e) => setProofUrl(e.target.value)}
-            placeholder="https://... (Cloudinary or public photo link)"
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
-          />
+
+          {previewUrl ? (
+            <div className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
+              <img src={previewUrl} alt="Resolution proof preview" className="w-full h-44 object-cover" />
+              <div className="px-3 py-2 bg-white border-t border-gray-100 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 text-emerald-700 font-medium truncate">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {selectedFile?.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearFile}
+                  className="text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
+                >
+                  <X className="w-3.5 h-3.5" /> Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50/70 hover:bg-gray-100/70 hover:border-[#1a6b3c]/50 transition-colors">
+              <Upload className="w-6 h-6 text-[#1a6b3c] mb-1.5" />
+              <span className="text-xs font-semibold text-gray-700">Click to select proof image</span>
+              <span className="text-[11px] text-gray-400 mt-0.5">JPG, PNG, WEBP up to 10MB</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
+          )}
         </div>
 
         {error && (
