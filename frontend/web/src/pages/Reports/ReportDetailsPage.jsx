@@ -34,6 +34,7 @@ import {
   ClipboardCheck,
   AlertCircle,
   Upload,
+  ShieldCheck,
 } from 'lucide-react';
 
 function formatDateTime(iso) {
@@ -162,11 +163,12 @@ export default function ReportDetailsPage() {
     if (!file || !report) return;
     setUploadingPhoto(true);
     try {
-      await uploadReportEvidence(report.id, file, 'evidence');
+      // Institution uploads are always resolution_proof (they prove they fixed it)
+      await uploadReportEvidence(report.id, file, 'resolution_proof');
       await reloadReport();
-      showToast('Photo uploaded to Cloudinary successfully.', 'success');
+      showToast('Resolution proof uploaded successfully.', 'success');
     } catch (err) {
-      showToast(err.message || 'Failed to upload photo.', 'error');
+      showToast(err.message || 'Failed to upload proof.', 'error');
     } finally {
       setUploadingPhoto(false);
       e.target.value = '';
@@ -366,15 +368,27 @@ export default function ReportDetailsPage() {
             </div>
           </div>
 
-          {/* Photos */}
+          {/* Photos & Evidence */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold text-gray-900">Photos & Evidence</h2>
-              <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#1a6b3c]/30 text-[#1a6b3c] bg-[#EBF5EE]/60 hover:bg-[#EBF5EE] transition-colors cursor-pointer ${uploadingPhoto ? 'opacity-50 pointer-events-none' : ''}`}>
-                {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                <span>{uploadingPhoto ? 'Uploading...' : 'Upload Photo'}</span>
-                <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" disabled={uploadingPhoto} />
-              </label>
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">Photos &amp; Evidence</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Citizen-submitted photos and institution resolution proofs</p>
+              </div>
+              {report.status !== 'submitted' && report.status !== 'rejected' && (
+                <label
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-600/40 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer select-none ${uploadingPhoto ? 'opacity-50 pointer-events-none' : ''}`}
+                  title="Upload a photo proving this issue was resolved"
+                >
+                  {uploadingPhoto ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                  )}
+                  <span>{uploadingPhoto ? 'Uploading...' : 'Add Resolution Proof'}</span>
+                  <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" disabled={uploadingPhoto} />
+                </label>
+              )}
             </div>
             <PhotoGallery
               photos={
