@@ -1,5 +1,6 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import {
   AuthResponse,
@@ -490,33 +491,57 @@ export const ReportsApi = {
   },
 
   uploadEvidence: async (localUri: string): Promise<string> => {
-    const formData = new FormData();
-    const filename = localUri.split('/').pop() || `evidence_${Date.now()}.jpg`;
-    const match = /\.(\w+)$/.exec(filename);
-    const ext = match ? match[1].toLowerCase() : 'jpg';
-    const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-
-    formData.append('file', {
-      uri: localUri,
-      name: filename,
-      type,
-    } as any);
-
     const baseUrl = apiClient.defaults.baseURL || '';
     const token = await SecureStore.getItemAsync('furko_token');
-    const res = await fetch(`${baseUrl}/evidence/upload`, {
-      method: 'POST',
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: formData,
-    });
+    const uploadUrl = `${baseUrl}/evidence/upload`;
 
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json?.error?.message || json?.message || `Upload failed (${res.status})`);
+    // 1. Primary: Native multipart upload via expo-file-system
+    // Avoids WinterCG fetch / [Unsupported FormDataPart implementation] error on Android & iOS
+    try {
+      const uploadResult = await FileSystem.uploadAsync(uploadUrl, localUri, {
+        fieldName: 'file',
+        httpMethod: 'POST',
+        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (uploadResult.status >= 200 && uploadResult.status < 300) {
+        const json = JSON.parse(uploadResult.body);
+        return json?.data?.file_url || json?.file_url || '';
+      }
+      throw new Error(`Upload failed with status ${uploadResult.status}: ${uploadResult.body}`);
+    } catch (fsErr: any) {
+      console.warn('[ReportsApi] FileSystem.uploadAsync failed, attempting FormData fetch fallback:', fsErr?.message || fsErr);
+
+      // 2. Fallback: Standard fetch with FormData
+      const formData = new FormData();
+      const filename = localUri.split('/').pop() || `evidence_${Date.now()}.jpg`;
+      const match = /\.(\w+)$/.exec(filename);
+      const ext = match ? match[1].toLowerCase() : 'jpg';
+      const type = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+
+      formData.append('file', {
+        uri: localUri,
+        name: filename,
+        type,
+      } as any);
+
+      const res = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error?.message || json?.message || `Upload failed (${res.status})`);
+      }
+      return json?.data?.file_url || json?.file_url || '';
     }
-    return json?.data?.file_url || json?.file_url || '';
   },
 
   submitFeedback: async (

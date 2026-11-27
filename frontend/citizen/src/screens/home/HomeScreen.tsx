@@ -6,7 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  ImageBackground,
+  Image,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -115,11 +115,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#008744']} />}
       >
         {/* Hero Section */}
-        <ImageBackground
-          source={require('../../../assets/homebackround.png')}
-          style={styles.heroBackground}
-          resizeMode="cover"
-        >
+        <View style={styles.heroBackground}>
+          <Image
+            source={require('../../../assets/homebackround.png')}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
           <View style={styles.heroOverlay}>
             <View style={styles.heroContent}>
               <View style={styles.heroBadge}>
@@ -164,7 +165,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             </View>
           </View>
-        </ImageBackground>
+        </View>
 
         {/* 4 Core Problem Categories Launchpad */}
         <View style={styles.categoriesSection}>
@@ -422,6 +423,8 @@ const styles = StyleSheet.create({
   heroBackground: {
     width: '100%',
     minHeight: 380,
+    position: 'relative',
+    overflow: 'hidden',
   },
   heroOverlay: {
     flex: 1,
