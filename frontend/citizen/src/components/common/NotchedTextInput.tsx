@@ -9,7 +9,6 @@ import {
   KeyboardTypeOptions,
   ReturnKeyTypeOptions,
   NativeSyntheticEvent,
-  TextInputFocusEventData,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
@@ -34,7 +33,7 @@ interface Props {
   onBlur?: (e: any) => void;
 }
 
-export const NotchedTextInput = forwardRef<TextInput, Props>(
+export const NotchedTextInput = forwardRef<any, Props>(
   (
     {
       iconName,
@@ -59,9 +58,9 @@ export const NotchedTextInput = forwardRef<TextInput, Props>(
   ) => {
     const [isFocused, setIsFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-    const inputRef = useRef<TextInput>(null);
+    const inputRef = useRef<any>(null);
 
-    useImperativeHandle(ref, () => inputRef.current as TextInput);
+    useImperativeHandle(ref, () => inputRef.current);
 
     return (
       <View style={styles.container}>

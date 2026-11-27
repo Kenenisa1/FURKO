@@ -503,7 +503,7 @@ export const ReportsApi = {
     } as any);
 
     const baseUrl = apiClient.defaults.baseURL || '';
-    const token = await AsyncStorage.getItem('auth_token');
+    const token = await SecureStore.getItemAsync('furko_token');
     const res = await fetch(`${baseUrl}/evidence/upload`, {
       method: 'POST',
       headers: {

@@ -217,7 +217,7 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
   if (submittedReport) {
     return (
       <SafeAreaView style={styles.safe}>
-        <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
+        <StatusBar barStyle="light-content" />
         <Animated.View
           style={[
             styles.successScreen,
@@ -311,7 +311,7 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
   // ── ROUTING PREVIEW (Step 4) ────────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F9FAFB" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>

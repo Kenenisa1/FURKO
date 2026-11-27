@@ -168,11 +168,7 @@ export const AppSplashScreen: React.FC<Props> = ({
       ]}
       pointerEvents={onFinish ? 'auto' : 'none'}
     >
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="#052416"
-        translucent
-      />
+      <StatusBar barStyle="light-content" />
 
       {/* Multi-layered emerald ambient aura */}
       <View style={styles.ambientAuraTop} />

@@ -97,7 +97,7 @@ export const PhoneVerificationScreen: React.FC<Props> = ({ navigation, route }) 
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Top Header with Back Arrow */}
       <View style={styles.topHeader}>

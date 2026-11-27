@@ -252,7 +252,7 @@ export const MyReportsScreen: React.FC<Props> = ({ navigation }) => {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" />
 
       {/* ── Header ── */}
       <View style={styles.header}>
@@ -355,7 +355,7 @@ export const MyReportsScreen: React.FC<Props> = ({ navigation }) => {
           />
         }
         ListEmptyComponent={
-          loading ? null : (
+          loading ? undefined : (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconCircle}>
                 <Ionicons

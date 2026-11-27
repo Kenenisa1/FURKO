@@ -60,7 +60,7 @@ export const CategorySelectionScreen: React.FC<Props> = ({ navigation, route }) 
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Top Navigation Header */}
       <View style={styles.topHeader}>
