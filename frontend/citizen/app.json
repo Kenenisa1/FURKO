@@ -3,10 +3,6 @@
     "name": "FURKO Citizen",
     "slug": "furko-citizen",
     "version": "1.0.0",
-    "runtimeVersion": "1.0.0",
-    "updates": {
-      "enabled": false
-    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
