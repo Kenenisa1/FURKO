@@ -133,7 +133,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS attachments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
-    uploaded_by_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    uploaded_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     file_name VARCHAR(255) NOT NULL,
     file_url VARCHAR(500) NOT NULL,
     file_type attachment_type NOT NULL DEFAULT 'evidence',

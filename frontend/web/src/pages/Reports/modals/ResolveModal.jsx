@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Modal from '../../../components/ui/Modal.jsx';
-import { resolveReport } from '../../../services/reportService.js';
+import { resolveReport, uploadReportEvidence } from '../../../services/reportService.js';
 import { Camera, X, Loader2 } from 'lucide-react';
 
 export default function ResolveModal({ isOpen, onClose, report, currentUser, onResolved }) {
@@ -9,14 +9,25 @@ export default function ResolveModal({ isOpen, onClose, report, currentUser, onR
     resolvedBy: currentUser?.name || '',
     resolvedDate: new Date().toISOString().split('T')[0],
   });
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [previewPhotos, setPreviewPhotos] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   function handlePhotoChange(e) {
-    const files = Array.from(e.target.files);
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
     const previews = files.map((f) => URL.createObjectURL(f));
+    setSelectedFiles((prev) => [...prev, ...files]);
     setPreviewPhotos((prev) => [...prev, ...previews]);
+  }
+
+  function removePhoto(index) {
+    setPreviewPhotos((prev) => {
+      if (prev[index]) URL.revokeObjectURL(prev[index]);
+      return prev.filter((_, j) => j !== index);
+    });
+    setSelectedFiles((prev) => prev.filter((_, j) => j !== index));
   }
 
   async function handleSubmit() {
@@ -27,11 +38,18 @@ export default function ResolveModal({ isOpen, onClose, report, currentUser, onR
     setError('');
     setLoading(true);
     try {
+      // Upload resolution proof photos to backend/Cloudinary first
+      for (const file of selectedFiles) {
+        await uploadReportEvidence(report.id, file, 'resolution_proof');
+      }
+
       const updated = await resolveReport(report.id, {
         description: form.description,
         resolvedBy: form.resolvedBy || currentUser?.name || 'Institution Staff',
-        photos: previewPhotos,
       });
+      previewPhotos.forEach((u) => URL.revokeObjectURL(u));
+      setSelectedFiles([]);
+      setPreviewPhotos([]);
       onResolved(updated);
     } catch (err) {
       setError(err.message);
@@ -80,7 +98,8 @@ export default function ResolveModal({ isOpen, onClose, report, currentUser, onR
                 <div key={i} className="relative aspect-square rounded-lg overflow-hidden border border-gray-200">
                   <img src={src} alt="" className="w-full h-full object-cover" />
                   <button
-                    onClick={() => setPreviewPhotos((p) => p.filter((_, j) => j !== i))}
+                    type="button"
+                    onClick={() => removePhoto(i)}
                     className="absolute top-1 right-1 bg-black/50 text-white rounded-full p-0.5"
                   >
                     <X className="w-3 h-3" />

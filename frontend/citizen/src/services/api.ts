@@ -10,8 +10,13 @@ import {
 } from '../types';
 import { PROBLEM_CATEGORIES } from '../constants/categories';
 
-// Current development PC IP address on the Wi-Fi network
-export const CURRENT_DEV_IP = '192.168.137.54';
+// Current development PC IP address on the Wi-Fi network (derived from EXPO_PUBLIC_API_URL if set)
+const ENV_API_HOST = (() => {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL || '';
+  const match = envUrl.match(/^https?:\/\/([^/:]+)/i);
+  return match ? match[1] : null;
+})();
+export const CURRENT_DEV_IP = ENV_API_HOST || '192.168.137.24';
 
 // Use EXPO_PUBLIC_API_URL env var if set, otherwise fall back to the dev machine's Wi-Fi IP.
 // Physical Android devices can't use 10.0.2.2 (that's only for emulators).
@@ -392,9 +397,19 @@ export const ReportsApi = {
           proof_photo_url: normalizeImageUrl(raw.resolution_proofs?.[0]?.file_url || t.proof_photo_url),
         }));
 
+        const resolvedTimelineEntry = [...mappedTimeline]
+          .reverse()
+          .find((t: any) => t.status === 'resolved' && t.comment);
+        const resolvedDescription =
+          baseReport.resolution_notes ||
+          baseReport.resolution_information ||
+          resolvedTimelineEntry?.comment ||
+          undefined;
+
         return {
           ...baseReport,
           institution_name: resolveReportInstitution(baseReport),
+          resolution_notes: resolvedDescription,
           photo_url: evidencePhotos[0] || normalizeImageUrl(baseReport.photo_url),
           evidence_photos: evidencePhotos,
           proof_photo_url: resolutionPhotos[0] || normalizeImageUrl(baseReport.proof_photo_url),

@@ -473,32 +473,47 @@ export const ReportDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
         {/* Resolution Notes & Proof Photo (Only when ACTUALLY Resolved) */}
         {report.status === 'resolved' && (
-          <View style={[styles.card, { borderColor: '#A7F3D0', backgroundColor: '#F0FDF4' }]}>
+          <View style={[styles.card, { borderColor: '#86EFAC', backgroundColor: '#F0FDF4', borderWidth: 1.5 }]}>
             <View style={styles.resolutionHeader}>
-              <Ionicons name="shield-checkmark" size={20} color="#16A34A" />
-              <Text style={styles.resolutionTitle}>Resolution Proof & Outcome</Text>
+              <View style={styles.resolutionIconBadge}>
+                <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.resolutionTitle}>Official Resolution & Proof</Text>
+                <Text style={styles.resolutionSubtitle}>
+                  Resolved by {assignedInstitution}
+                  {report.resolved_at
+                    ? ` • ${new Date(report.resolved_at).toLocaleDateString()}`
+                    : ''}
+                </Text>
+              </View>
+              <View style={styles.resolvedPill}>
+                <Text style={styles.resolvedPillText}>VERIFIED</Text>
+              </View>
             </View>
-            {report.resolution_notes ? (
-              <Text style={styles.resolutionNotes}>{report.resolution_notes}</Text>
-            ) : (
+
+            {/* Resolution Description Box */}
+            <View style={styles.resolutionSummaryBox}>
+              <Text style={styles.resolutionSummaryLabel}>RESOLUTION DESCRIPTION</Text>
               <Text style={styles.resolutionNotes}>
-                The institution has marked this issue as resolved. No additional notes were provided.
+                {report.resolution_notes ||
+                  'The institution has marked this issue as resolved. No additional notes were provided.'}
               </Text>
-            )}
+            </View>
 
             {/* Staff Field Proof Photo(s) */}
             {resolutionPhotos.length > 0 && (
               <View style={[styles.photoContainer, { marginTop: 12 }]}>
                 <View style={styles.photoHeaderRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Ionicons name="construct-outline" size={15} color="#16A34A" style={{ marginRight: 6 }} />
-                    <Text style={[styles.photoLabel, { color: '#16A34A', marginBottom: 0 }]}>
-                      Staff Field Proof Photo{resolutionPhotos.length > 1 ? `s (${resolutionPhotos.length})` : ''}
+                    <Ionicons name="camera-outline" size={15} color="#15803D" style={{ marginRight: 6 }} />
+                    <Text style={[styles.photoLabel, { color: '#15803D', marginBottom: 0 }]}>
+                      After-Resolution Proof Photo{resolutionPhotos.length > 1 ? `s (${resolutionPhotos.length})` : ''}
                     </Text>
                   </View>
                   {resolutionPhotos.length > 1 && (
                     <View style={[styles.photoCountBadge, { backgroundColor: '#DCFCE7' }]}>
-                      <Text style={[styles.photoCountText, { color: '#16A34A' }]}>{resolutionPhotos.length} Attached</Text>
+                      <Text style={[styles.photoCountText, { color: '#15803D' }]}>{resolutionPhotos.length} Attached</Text>
                     </View>
                   )}
                 </View>
@@ -1187,19 +1202,64 @@ const styles = StyleSheet.create({
   resolutionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
+    gap: 10,
+    marginBottom: 12,
+  },
+  resolutionIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#16A34A',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   resolutionTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
-    color: '#16A34A',
+    color: '#14532D',
+  },
+  resolutionSubtitle: {
+    fontSize: 11.5,
+    color: '#15803D',
+    marginTop: 1,
+    fontWeight: '500',
+  },
+  resolvedPill: {
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  resolvedPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#15803D',
+    letterSpacing: 0.5,
+  },
+  resolutionSummaryBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderLeftWidth: 4,
+    borderLeftColor: '#16A34A',
+    marginBottom: 4,
+  },
+  resolutionSummaryLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#15803D',
+    letterSpacing: 0.6,
+    marginBottom: 4,
   },
   resolutionNotes: {
-    fontSize: 13,
-    color: '#166534',
-    lineHeight: 18,
-    marginBottom: 10,
+    fontSize: 13.5,
+    color: '#1E293B',
+    lineHeight: 20,
+    fontWeight: '500',
   },
   reopenTriggerBtn: {
     flexDirection: 'row',

@@ -707,8 +707,8 @@ export const InstitutionWorkflowController = {
         return;
       }
 
-      // Scoping: If not super admin, caller must be the assigned staff member
-      if (!user.isSuperAdmin && !user.isSystemAdmin && report.assigned_staff_id !== user.userId) {
+      // Scoping: staff must be assigned; super_admin/branch_manager of same institution can submit on behalf
+      if (!user.isSuperAdmin && !user.isSystemAdmin && user.role !== 'branch_manager' && report.assigned_staff_id !== user.userId) {
         await client.query('ROLLBACK');
         res.status(403).json({
           success: false,
