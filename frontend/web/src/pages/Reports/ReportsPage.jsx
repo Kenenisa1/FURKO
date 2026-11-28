@@ -19,9 +19,10 @@ const STATUS_FROM_PARAM = {
 };
 
 export default function ReportsPage() {
-  const { reports, reportsLoading, refreshReports } = useApp();
+  const { reports, reportsLoading, refreshReports, currentUser } = useApp();
   const [searchParams] = useSearchParams();
   const statusParam = searchParams.get('status');
+  const assignedToMe = searchParams.get('assigned_to_me') === 'true';
 
   const [filters, setFilters] = useState({
     search: '',
@@ -37,6 +38,9 @@ export default function ReportsPage() {
 
   const filtered = useMemo(() => {
     let list = [...reports];
+    if (assignedToMe && currentUser?.id) {
+      list = list.filter((r) => r.assigned_staff_id === currentUser.id);
+    }
     if (filters.search) {
       const q = filters.search.toLowerCase().trim();
       list = list.filter((r) =>
@@ -54,9 +58,11 @@ export default function ReportsPage() {
     if (filters.priority) list = list.filter((r) => r.priority === filters.priority);
     if (filters.category) list = list.filter((r) => r.category === filters.category);
     return list;
-  }, [reports, filters]);
+  }, [reports, filters, assignedToMe, currentUser?.id]);
 
-  const pageTitle = statusParam
+  const pageTitle = assignedToMe
+    ? 'My Assigned Tasks'
+    : statusParam
     ? `${(STATUS_FROM_PARAM[statusParam] || statusParam).replace('_', ' ')} Reports`
     : 'All Institution Reports';
 

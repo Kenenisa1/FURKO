@@ -1362,8 +1362,12 @@ export const InstitutionWorkflowController = {
         targetRole = ROLES.INSTITUTION_STAFF;
       }
 
-      // Hash password (use provided or default secure temp password)
-      const plainPassword = password && password.length >= 8 ? password : 'FurkoStaffJimma2026!';
+      // Hash password (use provided >= 6 chars, or default secure temp password)
+      if (password && String(password).trim().length > 0 && String(password).trim().length < 6) {
+        res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+        return;
+      }
+      const plainPassword = password && String(password).trim().length >= 6 ? String(password).trim() : 'FurkoStaffJimma2026!';
       const saltRounds = 10;
       const passwordHash = await bcrypt.hash(plainPassword, saltRounds);
 
@@ -1420,7 +1424,7 @@ export const InstitutionWorkflowController = {
   async updateStaff(req: RbacRequest, res: Response): Promise<void> {
     const user = await getCallerContext(req);
     const { id } = req.params;
-    const { name, email, phone, role, branch_id, status } = req.body;
+    const { name, email, phone, role, branch_id, status, password } = req.body;
 
     if (!user) {
       res.status(401).json({ success: false, message: 'Authentication required.' });
@@ -1479,6 +1483,15 @@ export const InstitutionWorkflowController = {
         }
       }
 
+      let newPasswordHash: string | null = null;
+      if (password && String(password).trim().length > 0) {
+        if (String(password).trim().length < 6) {
+          res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
+          return;
+        }
+        newPasswordHash = await bcrypt.hash(String(password).trim(), 10);
+      }
+
       const result = await pool.query(
         `UPDATE users
          SET full_name = COALESCE($1, full_name),
@@ -1487,6 +1500,7 @@ export const InstitutionWorkflowController = {
              role = $4,
              branch_id = COALESCE($5, branch_id),
              is_active = $6,
+             password_hash = COALESCE($9, password_hash),
              updated_at = CURRENT_TIMESTAMP
          WHERE id = $7 AND institution_id = $8
          RETURNING id, full_name AS name, email, phone_number AS phone, role, branch_id,
@@ -1500,6 +1514,7 @@ export const InstitutionWorkflowController = {
           isActive,
           id,
           user.institutionId,
+          newPasswordHash,
         ]
       );
 

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext.jsx';
 import { REPORT_STATUS } from '../../services/reportService.js';
+import { isInstitutionStaff } from '../../services/authService.js';
 import SummaryCard from '../../components/ui/SummaryCard.jsx';
 import LoadingSpinner from '../../components/ui/LoadingSpinner.jsx';
 import StatusBadge from '../../components/ui/StatusBadge.jsx';
@@ -21,6 +22,7 @@ import {
 export default function DashboardPage() {
   const { reports, reportsLoading, currentUser } = useApp();
   const navigate = useNavigate();
+  const isStaff = isInstitutionStaff();
 
   const counts = useMemo(() => ({
     total:       reports.length,
@@ -76,28 +78,34 @@ export default function DashboardPage() {
           Welcome back, {(currentUser?.full_name || currentUser?.name)?.split(' ')[0] || 'User'}
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          Here's what's happening with your institution's reports today.
+          {isStaff
+            ? "Here are the field reports assigned to you."
+            : "Here's what's happening with your institution's reports today."}
         </p>
       </div>
 
       {/* Summary cards */}
       <div className="mb-6">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Report Overview</p>
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
+          {isStaff ? 'My Task Overview' : 'Report Overview'}
+        </p>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           <SummaryCard
             icon={<FileText className="w-6 h-6" />}
-            label="Total Reports"
+            label={isStaff ? 'My Assigned' : 'Total Reports'}
             count={counts.total}
             color="blue"
-            onClick={() => navigate('/reports')}
+            onClick={() => navigate(isStaff ? '/reports?assigned_to_me=true' : '/reports')}
           />
-          <SummaryCard
-            icon={<FilePlus className="w-6 h-6" />}
-            label="New"
-            count={counts.new}
-            color="red"
-            onClick={() => navigate('/reports/inbox')}
-          />
+          {!isStaff && (
+            <SummaryCard
+              icon={<FilePlus className="w-6 h-6" />}
+              label="New"
+              count={counts.new}
+              color="red"
+              onClick={() => navigate('/reports/inbox')}
+            />
+          )}
           <SummaryCard
             icon={<Clock3 className="w-6 h-6" />}
             label="In Progress"

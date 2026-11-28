@@ -9,6 +9,7 @@ import {
   Plus, Search, User, Loader2, Shield, MapPin, Briefcase,
   RefreshCw, AlertCircle, Users, CheckCircle2, XCircle,
   Edit3, UserX, UserCheck, ChevronDown, ClipboardList,
+  Eye, EyeOff, Copy, KeyRound,
 } from 'lucide-react';
 
 // ── Role badge ────────────────────────────────────────────────────────────────
@@ -79,6 +80,8 @@ export default function StaffPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [form, setForm]             = useState(BLANK_FORM);
   const [saving, setSaving]         = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [createdCredentials, setCreatedCredentials] = useState(null);
 
   async function loadData() {
     setLoading(true);
@@ -99,12 +102,14 @@ export default function StaffPage() {
 
   function openAdd() {
     setEditTarget(null);
+    setShowPassword(false);
     setForm({ ...BLANK_FORM, branch_id: branches[0]?.id || '' });
     setShowModal(true);
   }
 
   function openEdit(member) {
     setEditTarget(member);
+    setShowPassword(false);
     setForm({
       name: member.name || '',
       role: member.role || 'institution_staff',
@@ -122,6 +127,11 @@ export default function StaffPage() {
       showToast('Full name and email are required.', 'error');
       return;
     }
+    const trimmedPassword = form.password.trim();
+    if (trimmedPassword && trimmedPassword.length < 6) {
+      showToast('Password must be at least 6 characters.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (editTarget) {
@@ -129,17 +139,25 @@ export default function StaffPage() {
           name: form.name.trim(), email: form.email.trim(),
           phone: form.phone.trim(), role: form.role,
           branch_id: form.branch_id || null, status: form.status,
+          ...(trimmedPassword ? { password: trimmedPassword } : {}),
         });
         setStaff((s) => s.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)));
-        showToast('Staff member updated successfully.', 'success');
+        showToast(trimmedPassword ? 'Staff member and password updated.' : 'Staff member updated successfully.', 'success');
       } else {
+        const usedPassword = trimmedPassword || 'FurkoStaffJimma2026!';
         const created = await addStaff({
           name: form.name.trim(), email: form.email.trim(),
           phone: form.phone.trim(), role: form.role,
           branch_id: form.branch_id || null,
-          password: form.password || undefined,
+          password: usedPassword,
         });
         setStaff((s) => [created, ...s]);
+        setCreatedCredentials({
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          password: usedPassword,
+          role: form.role,
+        });
         showToast('Staff account created successfully.', 'success');
       }
       setShowModal(false);
@@ -487,22 +505,34 @@ export default function StaffPage() {
             />
           </div>
 
-          {/* Password (add only) */}
-          {!editTarget && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Initial Password
-                <span className="text-gray-400 font-normal ml-1">(optional — defaults to system password)</span>
-              </label>
+          {/* Password (add or optional reset on edit) */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              {editTarget ? 'Reset Password' : 'Initial Password'}
+              <span className="text-gray-400 font-normal ml-1">
+                {editTarget
+                  ? '(leave blank to keep current password)'
+                  : '(optional — defaults to FurkoStaffJimma2026!)'}
+              </span>
+            </label>
+            <div className="relative">
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={form.password}
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                placeholder="Leave blank for secure default"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
+                placeholder={editTarget ? 'Enter new password (min 6 chars)' : 'Min 6 chars, or leave blank for default'}
+                className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#1a6b3c]/30 focus:border-[#1a6b3c]"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                title={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
-          )}
+          </div>
 
           {/* Status (edit only) */}
           {editTarget && (
@@ -537,6 +567,62 @@ export default function StaffPage() {
             {editTarget ? 'Save Changes' : 'Create Staff Account'}
           </button>
         </div>
+      </Modal>
+
+      {/* ── Created Staff Login Credentials Modal ── */}
+      <Modal
+        isOpen={Boolean(createdCredentials)}
+        onClose={() => setCreatedCredentials(null)}
+        title="Staff Login Credentials Ready"
+        maxWidth="max-w-md"
+      >
+        {createdCredentials && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+              <KeyRound className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" />
+              <div className="text-xs text-emerald-900 leading-relaxed">
+                <p className="font-semibold text-sm">{createdCredentials.name} can sign in immediately</p>
+                <p className="mt-0.5 text-emerald-800">
+                  Share these credentials with the staff member so they can sign in at the Institution Portal and work on assigned reports.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-2.5 text-sm">
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-gray-500">Email</span>
+                <span className="font-mono font-semibold text-gray-900">{createdCredentials.email}</span>
+              </div>
+              <div className="flex justify-between items-center pt-2 border-t border-gray-200/70">
+                <span className="text-xs text-gray-500">Password</span>
+                <span className="font-mono font-semibold text-[#1a6b3c]">{createdCredentials.password}</span>
+              </div>
+            </div>
+
+            <div className="flex gap-3 justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(
+                    `FURKO Portal Login\nEmail: ${createdCredentials.email}\nPassword: ${createdCredentials.password}`
+                  );
+                  showToast('Credentials copied to clipboard.', 'success');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50"
+              >
+                <Copy className="w-4 h-4" />
+                Copy Credentials
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreatedCredentials(null)}
+                className="px-5 py-2 rounded-lg bg-[#1a6b3c] hover:bg-[#145230] text-white text-sm font-semibold"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

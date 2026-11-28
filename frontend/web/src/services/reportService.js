@@ -265,6 +265,11 @@ export async function getAuditLogs(params = {}) {
   return json;
 }
 
+export async function startWork(id, comment = 'Field operative started working on this report.') {
+  await postAction(id, 'start', { comment });
+  return getReportById(id);
+}
+
 export async function resolveReport(id, { description, resolvedBy }) {
   await postAction(id, 'resolve', {
     comment: `${resolvedBy ? resolvedBy + ': ' : ''}${description}`,

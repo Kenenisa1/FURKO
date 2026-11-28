@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext.jsx';
 import {
-  acceptReport, redirectReport, rejectReport, getReportById, getInstitutions, uploadReportEvidence,
+  acceptReport, redirectReport, rejectReport, getReportById, getInstitutions, uploadReportEvidence, startWork,
 } from '../../services/reportService.js';
 import { REPORT_STATUS } from '../../services/reportService.js';
 import { isInstitutionSuperAdmin, isInstitutionStaff } from '../../services/authService.js';
@@ -35,6 +35,7 @@ import {
   AlertCircle,
   Upload,
   ShieldCheck,
+  Play,
 } from 'lucide-react';
 
 function formatDateTime(iso) {
@@ -260,12 +261,27 @@ export default function ReportDetailsPage() {
     }
   }
 
+  async function handleStartWork() {
+    setActionLoading(true);
+    try {
+      const updated = await startWork(id);
+      setReport(updated);
+      updateReportInState(updated);
+      showToast('Report marked as In Progress.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to start work.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   // RBAC permissions check
   const isAdmin = isInstitutionSuperAdmin();
   const isStaff = isInstitutionStaff();
   const isAssignedToCurrentStaff = report.assigned_staff_id === currentUser?.id;
 
   const canAccept = isAdmin && [REPORT_STATUS.NEW, REPORT_STATUS.UNDER_REVIEW].includes(report.status);
+  const canStartWork = (isAssignedToCurrentStaff || isAdmin) && report.status === REPORT_STATUS.ASSIGNED;
   const canAssign = isAdmin && [REPORT_STATUS.NEW, REPORT_STATUS.UNDER_REVIEW, REPORT_STATUS.ACCEPTED, REPORT_STATUS.ASSIGNED, REPORT_STATUS.IN_PROGRESS].includes(report.status);
   const canTransferBranch = isAdmin && ![REPORT_STATUS.RESOLVED, REPORT_STATUS.REJECTED].includes(report.status);
   const canSubmitCompletion = (isAssignedToCurrentStaff || isAdmin) && ['assigned', 'in_progress', 'under_review'].includes(report.status);
@@ -551,6 +567,18 @@ export default function ReportDetailsPage() {
                   className="w-full py-2.5 bg-[#1a6b3c] hover:bg-[#145230] text-white font-semibold rounded-lg text-sm transition-colors shadow-sm"
                 >
                   Accept Report Responsibility
+                </button>
+              )}
+
+              {/* Staff Operative / Admin: Start Working */}
+              {canStartWork && (
+                <button
+                  onClick={handleStartWork}
+                  disabled={actionLoading}
+                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm flex items-center justify-center gap-2"
+                >
+                  {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                  Start Working (Mark In Progress)
                 </button>
               )}
 
