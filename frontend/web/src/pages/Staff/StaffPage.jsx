@@ -87,7 +87,10 @@ export default function StaffPage() {
     setLoading(true);
     setError(null);
     try {
-      const [staffData, branchData] = await Promise.all([getStaff(), getBranches()]);
+      const [staffData, branchData] = await Promise.all([
+        getStaff(),
+        getBranches().catch(() => []),
+      ]);
       setStaff(Array.isArray(staffData) ? staffData : []);
       setBranches(Array.isArray(branchData) ? branchData : []);
     } catch (err) {

@@ -940,7 +940,7 @@ export const InstitutionWorkflowController = {
            b.name,
            b.code,
            b.address,
-           b.phone_number,
+           b.contact_phone AS phone_number,
            b.is_active,
            b.created_at,
            (SELECT COUNT(*)::int FROM users u WHERE u.branch_id = b.id AND u.is_active = TRUE) AS staff_count,
@@ -980,9 +980,9 @@ export const InstitutionWorkflowController = {
       const cleanCode = code.trim().toUpperCase();
 
       const result = await pool.query(
-        `INSERT INTO branches (institution_id, name, code, address, phone_number, is_active)
+        `INSERT INTO branches (institution_id, name, code, address, contact_phone, is_active)
          VALUES ($1, $2, $3, $4, $5, TRUE)
-         RETURNING id, institution_id, name, code, address, phone_number, is_active, created_at`,
+         RETURNING id, institution_id, name, code, address, contact_phone AS phone_number, is_active, created_at`,
         [user.institutionId, name.trim(), cleanCode, address || null, phone_number || null]
       );
 
