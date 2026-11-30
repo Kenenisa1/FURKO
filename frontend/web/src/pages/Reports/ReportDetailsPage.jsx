@@ -92,7 +92,7 @@ function MapPlaceholder({ location }) {
         title="Incident Location"
         src={embedSrc}
         width="100%"
-        height="300"
+        height="420"
         style={{ border: 0, display: 'block' }}
         allowFullScreen
         loading="lazy"
