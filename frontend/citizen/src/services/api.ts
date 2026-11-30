@@ -475,8 +475,8 @@ export const ReportsApi = {
     const localReport: Report = {
       id: `rep-local-${Date.now()}`,
       tracking_number: generateTrackingNumber(),
-      title: payload.title,
-      description: payload.description,
+      title: payload.title || `${matchedCategory?.name || 'Civic'} Issue`,
+      description: payload.description || `${matchedCategory?.name || 'Civic'} issue reported via FURKO.`,
       category_id: payload.category_id,
       category_name: matchedCategory?.name || 'Infrastructure Report',
       category_key: matchedCategory?.key,

@@ -48,21 +48,14 @@ export const ReportDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   const category: ProblemCategory =
     PROBLEM_CATEGORIES.find((c) => c.id === categoryId) || PROBLEM_CATEGORIES[0];
 
-  const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [urgency, setUrgency] = useState<UrgencyLevel>('medium');
 
-  const isFormValid = title.trim().length >= 4 && description.trim().length >= 8;
-
   const handleContinue = () => {
-    if (!title.trim() || title.trim().length < 4) {
-      Alert.alert('Title Required', 'Please enter a short headline or title (at least 4 characters).');
-      return;
-    }
-    if (!description.trim() || description.trim().length < 8) {
-      Alert.alert('Description Required', 'Please describe the issue (at least 8 characters).');
-      return;
-    }
+    const cleanDesc = description.trim();
+    const autoTitle = cleanDesc
+      ? cleanDesc.split('\n')[0].slice(0, 60)
+      : `${category.name} Issue`;
 
     navigation.navigate('RoutingPreview', {
       categoryId,
@@ -71,8 +64,8 @@ export const ReportDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
       coords,
       addressText,
       landmark,
-      title: title.trim(),
-      description: description.trim(),
+      title: autoTitle,
+      description: cleanDesc,
       urgency,
     });
   };
@@ -91,7 +84,7 @@ export const ReportDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
 
         <View style={styles.stepBadge}>
-          <Text style={styles.stepBadgeText}>Step 3 of 4: Details</Text>
+          <Text style={styles.stepBadgeText}>Step 3 of 4</Text>
         </View>
 
         <View style={{ width: 40 }} />
@@ -116,39 +109,19 @@ export const ReportDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
 
           {/* Heading */}
           <View style={styles.headingGroup}>
-            <Text style={styles.title}>Describe the Problem</Text>
-            <Text style={styles.subtitle}>
-              Provide a clear title and brief description so the assigned technicians understand the issue and bring the right equipment.
-            </Text>
+            <Text style={styles.title}>Additional Details</Text>
           </View>
 
-          {/* Title Field */}
+          {/* Single Optional Description Field */}
           <View style={styles.fieldCard}>
             <View style={styles.fieldHeaderRow}>
-              <Text style={styles.fieldLabel}>Problem Title *</Text>
-              <Text style={styles.charCount}>{title.length}/80</Text>
-            </View>
-            <TextInput
-              style={styles.textInput}
-              value={title}
-              onChangeText={setTitle}
-              placeholder="e.g. Broken water pipe flooding road"
-              placeholderTextColor="#9CA3AF"
-              maxLength={80}
-            />
-          </View>
-
-          {/* Description Field */}
-          <View style={styles.fieldCard}>
-            <View style={styles.fieldHeaderRow}>
-              <Text style={styles.fieldLabel}>Detailed Description *</Text>
-              <Text style={styles.charCount}>{description.length} chars</Text>
+              <Text style={styles.fieldLabel}>Description (Optional)</Text>
             </View>
             <TextInput
               style={[styles.textInput, styles.textArea]}
               value={description}
               onChangeText={setDescription}
-              placeholder="Explain how severe the problem is, how long it has been there, and any safety hazards..."
+              placeholder="Briefly describe the issue, or leave blank..."
               placeholderTextColor="#9CA3AF"
               multiline
               numberOfLines={4}
@@ -158,8 +131,7 @@ export const ReportDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
 
           {/* Urgency Level Selector */}
           <View style={styles.fieldCard}>
-            <Text style={styles.fieldLabel}>Urgency / Hazard Level</Text>
-            <Text style={styles.fieldHint}>Help dispatch teams prioritize repair response</Text>
+            <Text style={[styles.fieldLabel, { marginBottom: 10 }]}>Urgency</Text>
 
             <View style={styles.urgencyGrid}>
               {URGENCY_OPTIONS.map((opt) => {
@@ -201,13 +173,12 @@ export const ReportDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         {/* Sticky Bottom Bar */}
         <View style={styles.bottomBar}>
           <TouchableOpacity
-            style={[styles.continueBtn, !isFormValid && styles.continueBtnDisabled]}
+            style={styles.continueBtn}
             onPress={handleContinue}
-            disabled={!isFormValid}
             activeOpacity={0.85}
           >
             <Text style={styles.continueBtnText}>
-              Continue to Routing Preview →
+              Continue →
             </Text>
           </TouchableOpacity>
         </View>

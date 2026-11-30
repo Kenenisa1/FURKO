@@ -108,8 +108,8 @@ export interface AuthResponse {
 
 export interface SubmitReportPayload {
   category_id: string;
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
   latitude: number;
   longitude: number;
   address_text?: string;

@@ -128,7 +128,7 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
   const coords = route?.params?.coords || { latitude: 7.6734, longitude: 36.8344 };
   const addressText: string = route?.params?.addressText || 'Jimma City, Oromia Region';
   const landmark: string | undefined = route?.params?.landmark;
-  const title: string = route?.params?.title || 'Civic Infrastructure Report';
+  const title: string = route?.params?.title || `${PROBLEM_CATEGORIES.find((c) => c.id === categoryId)?.name || 'Civic'} Issue`;
   const description: string = route?.params?.description || '';
   const urgency = (route?.params?.urgency as 'low' | 'medium' | 'high' | 'emergency') || 'medium';
 
@@ -319,8 +319,8 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
           <Ionicons name="arrow-back" size={22} color="#374151" />
         </TouchableOpacity>
         <View style={styles.headerMid}>
-          <Text style={styles.headerTitle}>Routing Preview</Text>
-          <Text style={styles.headerSub}>Step 4 of 4 — Review & Direct Dispatch</Text>
+          <Text style={styles.headerTitle}>Review & Submit</Text>
+          <Text style={styles.headerSub}>Step 4 of 4</Text>
         </View>
         <View style={styles.stepBadge}>
           <Text style={styles.stepBadgeText}>Final Step</Text>
@@ -405,23 +405,24 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Report Summary</Text>
           <View style={styles.summaryCard}>
-            {/* Title & Description row */}
-            <View style={styles.summaryRow}>
-              <View style={styles.summaryIconWrap}>
-                <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.summaryContent}>
-                <Text style={styles.summaryRowLabel}>Problem Title</Text>
-                <Text style={styles.summaryRowValue}>{title}</Text>
-                {description ? (
-                  <Text style={styles.summaryRowDesc} numberOfLines={3}>
-                    {description}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
+            {/* Description row (only if provided) */}
+            {description ? (
+              <>
+                <View style={styles.summaryRow}>
+                  <View style={styles.summaryIconWrap}>
+                    <Ionicons name="document-text-outline" size={20} color={Colors.primary} />
+                  </View>
+                  <View style={styles.summaryContent}>
+                    <Text style={styles.summaryRowLabel}>Description</Text>
+                    <Text style={styles.summaryRowDesc} numberOfLines={3}>
+                      {description}
+                    </Text>
+                  </View>
+                </View>
 
-            <View style={styles.summaryDivider} />
+                <View style={styles.summaryDivider} />
+              </>
+            ) : null}
 
             {/* Category row */}
             <View style={styles.summaryRow}>
@@ -510,30 +511,7 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
           </View>
         </View>
 
-        {/* ── Process Steps ── */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>What Happens After Submission</Text>
-          {routing.processSteps.map((step, i) => (
-            <View key={i} style={styles.processStep}>
-              <View style={styles.processStepLeft}>
-                <View
-                  style={[
-                    styles.stepCircle,
-                    { backgroundColor: i === 0 ? Colors.primary : '#E5E7EB' },
-                  ]}
-                >
-                  <Text style={[styles.stepNum, { color: i === 0 ? '#FFFFFF' : '#9CA3AF' }]}>
-                    {i + 1}
-                  </Text>
-                </View>
-                {i < routing.processSteps.length - 1 && <View style={styles.stepConnector} />}
-              </View>
-              <Text style={[styles.stepText, i === 0 && styles.stepTextActive]}>{step}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={{ height: 120 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
 
       {/* ── Sticky Submit Button ── */}
@@ -550,7 +528,7 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
             <Ionicons name="paper-plane" size={18} color="#FFFFFF" />
           )}
           <Text style={styles.submitBtnText}>
-            {isSubmitting ? 'Dispatching to Office...' : 'Submit & Dispatch Report'}
+            {isSubmitting ? 'Submitting...' : 'Submit Report'}
           </Text>
         </TouchableOpacity>
       </View>

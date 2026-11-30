@@ -27,17 +27,18 @@ export const ReportController = {
     }
 
     if (
-      typeof title !== 'string' || !title.trim() || title.trim().length > 200 ||
-      typeof description !== 'string' || !description.trim() ||
       !category_id ||
       latitude === undefined || longitude === undefined ||
       !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude)) ||
       Number(latitude) < -90 || Number(latitude) > 90 ||
       Number(longitude) < -180 || Number(longitude) > 180
     ) {
-      res.status(400).json({ error: 'Invalid title, description, category, or location.' });
+      res.status(400).json({ error: 'Invalid category or location.' });
       return;
     }
+    // title and description are optional — will be auto-generated from category if missing
+    const providedTitle = typeof title === 'string' && title.trim() ? title.trim() : null;
+    const providedDescription = typeof description === 'string' && description.trim() ? description.trim() : null;
 
     const client = await pool.connect();
 
@@ -86,7 +87,8 @@ export const ReportController = {
       }
 
       // 1b. Idempotency & Duplicate Prevention
-      const cleanTitle = title.trim();
+      const cleanTitle = (providedTitle || `${categoryName} Issue`).slice(0, 200);
+      const cleanDescription = providedDescription || `${categoryName} issue reported via FURKO.`;
       const recentSameCitizen = await client.query(
         `SELECT r.*, c.name AS category_name, l.latitude, l.longitude, l.address_text, l.landmark
          FROM reports r
@@ -95,10 +97,11 @@ export const ReportController = {
          WHERE r.citizen_id = $1
            AND r.category_id = $2
            AND LOWER(TRIM(r.title)) = LOWER($3)
+           AND COALESCE(r.description, '') = $4
            AND r.submitted_at > NOW() - INTERVAL '2 minutes'
          ORDER BY r.submitted_at DESC
          LIMIT 1`,
-        [citizenId, resolvedCategoryId, cleanTitle]
+        [citizenId, resolvedCategoryId, cleanTitle, cleanDescription]
       );
 
       if (recentSameCitizen.rowCount && recentSameCitizen.rowCount > 0) {
@@ -234,8 +237,8 @@ export const ReportController = {
           resolvedCategoryId,
           location.rows[0].id,
           targetInstitutionId,
-          title.trim(),
-          description.trim(),
+          cleanTitle,
+          cleanDescription,
           reportPriority,
           urgency || 'medium',
           validPhotoUrl,

@@ -72,7 +72,7 @@ export const CategorySelectionScreen: React.FC<Props> = ({ navigation, route }) 
         </TouchableOpacity>
 
         <View style={styles.stepBadge}>
-          <Text style={styles.stepBadgeText}>Step 1 of 5</Text>
+          <Text style={styles.stepBadgeText}>Step 1 of 4</Text>
         </View>
 
         <View style={{ width: 40 }} />
@@ -126,7 +126,7 @@ export const CategorySelectionScreen: React.FC<Props> = ({ navigation, route }) 
           activeOpacity={0.85}
         >
           <Text style={styles.continueBtnText}>
-            Continue to Photo & Location →
+            Continue →
           </Text>
         </TouchableOpacity>
       </View>

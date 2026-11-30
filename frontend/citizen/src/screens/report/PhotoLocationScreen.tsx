@@ -140,7 +140,7 @@ export const PhotoLocationScreen: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
 
         <View style={styles.stepBadge}>
-          <Text style={styles.stepBadgeText}>Step 2 of 4: Evidence & Location</Text>
+          <Text style={styles.stepBadgeText}>Step 2 of 4</Text>
         </View>
 
         <View style={{ width: 40 }} />
@@ -161,17 +161,14 @@ export const PhotoLocationScreen: React.FC<Props> = ({ navigation, route }) => {
 
         {/* Section Headline */}
         <View style={styles.headingGroup}>
-          <Text style={styles.title}>Photo Evidence & Location</Text>
-          <Text style={styles.subtitle}>
-            Take a photo at the site and confirm GPS coordinates so crews can locate the problem quickly.
-          </Text>
+          <Text style={styles.title}>Photo & Location</Text>
         </View>
 
         {/* ── PART 1: Photo Evidence ── */}
         <View style={styles.cardSection}>
           <View style={styles.cardSectionHeader}>
             <Ionicons name="camera-outline" size={20} color={Colors.primary} />
-            <Text style={styles.cardSectionTitle}>1. Photo Evidence</Text>
+            <Text style={styles.cardSectionTitle}>Photo</Text>
           </View>
 
           <EvidenceUploader
@@ -186,7 +183,7 @@ export const PhotoLocationScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.cardSection}>
           <View style={styles.cardSectionHeader}>
             <Ionicons name="location-outline" size={20} color={Colors.primary} />
-            <Text style={styles.cardSectionTitle}>2. Location Check (GPS)</Text>
+            <Text style={styles.cardSectionTitle}>Location (GPS)</Text>
           </View>
 
           {/* GPS Coordinate Box */}
@@ -223,14 +220,14 @@ export const PhotoLocationScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           {/* Optional Landmark / Cross Street */}
-          <Text style={styles.inputLabel}>Nearby Landmark or Kebele (Optional)</Text>
+          <Text style={styles.inputLabel}>Landmark (Optional)</Text>
           <View style={styles.landmarkWrapper}>
             <Feather name="map-pin" size={16} color="#9CA3AF" style={{ marginRight: 8 }} />
             <TextInput
               style={styles.landmarkInput}
               value={landmark}
               onChangeText={setLandmark}
-              placeholder="e.g. Opposite Aba Jifar Palace gate, near pharmacy"
+              placeholder="e.g. Near Aba Jifar gate"
               placeholderTextColor="#9CA3AF"
             />
           </View>
@@ -260,7 +257,7 @@ export const PhotoLocationScreen: React.FC<Props> = ({ navigation, route }) => {
           activeOpacity={0.85}
         >
           <Text style={styles.continueBtnText}>
-            Continue to Problem Details →
+            Continue →
           </Text>
         </TouchableOpacity>
       </View>
