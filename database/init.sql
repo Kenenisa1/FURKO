@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS reports (
     urgency VARCHAR(20) DEFAULT 'medium',
     resolution_information TEXT,
     photo_url VARCHAR(500),
+    report_count INTEGER NOT NULL DEFAULT 1,
     assigned_staff_id UUID REFERENCES users(id) ON DELETE SET NULL,
     is_fallback BOOLEAN DEFAULT FALSE,
     submitted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -122,6 +123,19 @@ CREATE INDEX IF NOT EXISTS idx_reports_assigned_staff ON reports(assigned_staff_
 CREATE INDEX IF NOT EXISTS idx_reports_institution ON reports(current_institution_id);
 CREATE INDEX IF NOT EXISTS idx_reports_citizen ON reports(citizen_id);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
+
+-- 6b. REPORT SUPPORTERS (Co-reporters for same category + location)
+CREATE TABLE IF NOT EXISTS report_supporters (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+    citizen_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    note TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (report_id, citizen_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_supporters_report ON report_supporters(report_id);
+CREATE INDEX IF NOT EXISTS idx_report_supporters_citizen ON report_supporters(citizen_id);
 
 -- 7. ATTACHMENTS
 DO $$ BEGIN

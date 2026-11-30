@@ -131,6 +131,7 @@ export const InstitutionWorkflowController = {
           r.description,
           r.status,
           r.priority,
+          COALESCE(r.report_count, 1)::int AS report_count,
           r.submitted_at,
           r.current_institution_id,
           r.current_branch_id,

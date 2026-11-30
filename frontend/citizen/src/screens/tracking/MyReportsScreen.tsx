@@ -126,6 +126,25 @@ const ReportCard = ({
           <Text style={[styles.trackingText, { marginLeft: 6 }]}>{item.tracking_number}</Text>
         </View>
         <View style={styles.badgeRow}>
+          {(item.report_count ?? 1) > 1 && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#EFF6FF',
+                paddingHorizontal: 7,
+                paddingVertical: 3,
+                borderRadius: 10,
+                marginRight: 4,
+                gap: 3,
+              }}
+            >
+              <Ionicons name="people" size={11} color="#1D4ED8" />
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#1D4ED8' }}>
+                {item.report_count}
+              </Text>
+            </View>
+          )}
           {item.urgency === 'emergency' && (
             <View style={styles.emergencyBadge}>
               <Ionicons name="flash" size={10} color="#DC2626" />

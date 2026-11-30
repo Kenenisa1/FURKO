@@ -4,6 +4,26 @@ import { randomUUID } from 'crypto';
 import pool from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
+let supportersSchemaReady = false;
+
+export async function ensureReportSupportersSchema(queryable: { query: (sql: string) => Promise<any> }): Promise<void> {
+  if (supportersSchemaReady) return;
+  await queryable.query(`
+    ALTER TABLE reports ADD COLUMN IF NOT EXISTS report_count INTEGER NOT NULL DEFAULT 1;
+    CREATE TABLE IF NOT EXISTS report_supporters (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      report_id UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+      citizen_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      note TEXT,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (report_id, citizen_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_report_supporters_report ON report_supporters(report_id);
+    CREATE INDEX IF NOT EXISTS idx_report_supporters_citizen ON report_supporters(citizen_id);
+  `);
+  supportersSchemaReady = true;
+}
+
 export const ReportController = {
   async create(req: AuthenticatedRequest, res: Response): Promise<void> {
     const {
@@ -43,6 +63,7 @@ export const ReportController = {
     const client = await pool.connect();
 
     try {
+      await ensureReportSupportersSchema(client);
       await client.query('BEGIN');
 
       // 1. Resolve category flexibly (by UUID, slug, name, or keyword)
@@ -119,13 +140,19 @@ export const ReportController = {
 
       if (!allow_duplicate) {
         const nearbyDuplicate = await client.query(
-          `SELECT r.id, r.tracking_number, r.title, r.status, r.submitted_at,
+          `SELECT r.id, r.tracking_number, r.citizen_id, r.title, r.description, r.status, r.priority, r.urgency,
+                  r.photo_url, r.submitted_at, COALESCE(r.report_count, 1)::int AS report_count,
+                  c.name AS category_name,
+                  i.name AS institution_name,
+                  l.latitude, l.longitude, l.address_text, l.landmark,
                   ROUND(ST_Distance(
                     l.geom::geography,
                     ST_SetSRID(ST_MakePoint($2::double precision, $1::double precision), 4326)::geography
                   ))::int AS distance_meters
            FROM reports r
            JOIN locations l ON l.id = r.location_id
+           LEFT JOIN categories c ON c.id = r.category_id
+           LEFT JOIN institutions i ON i.id = r.current_institution_id
            WHERE r.category_id = $3
              AND r.status NOT IN ('resolved', 'rejected')
              AND r.submitted_at > NOW() - INTERVAL '7 days'
@@ -140,13 +167,81 @@ export const ReportController = {
         );
 
         if (nearbyDuplicate.rowCount && nearbyDuplicate.rowCount > 0) {
-          await client.query('ROLLBACK');
           const dup = nearbyDuplicate.rows[0];
-          res.status(409).json({
-            success: false,
-            code: 'POTENTIAL_DUPLICATE',
-            message: `A similar active report (${dup.tracking_number}) already exists ${dup.distance_meters}m away.`,
-            existing_report: dup,
+          const validSupporterPhoto =
+            typeof photo_url === 'string' &&
+            (photo_url.startsWith('https://') || photo_url.startsWith('http://') || photo_url.startsWith('/uploads/'))
+              ? photo_url.trim()
+              : null;
+
+          let updatedCount = Number(dup.report_count || 1);
+          let alreadyReportedByYou = dup.citizen_id === citizenId;
+
+          if (!alreadyReportedByYou) {
+            const insertSupporter = await client.query(
+              `INSERT INTO report_supporters (report_id, citizen_id, note)
+               VALUES ($1, $2, $3)
+               ON CONFLICT (report_id, citizen_id) DO NOTHING
+               RETURNING id`,
+              [dup.id, citizenId, providedDescription]
+            );
+
+            if (insertSupporter.rowCount && insertSupporter.rowCount > 0) {
+              const updatedRes = await client.query(
+                `UPDATE reports
+                 SET report_count = COALESCE(report_count, 1) + 1,
+                     priority = CASE
+                       WHEN COALESCE(report_count, 1) + 1 >= 3 AND priority = 'medium' THEN 'high'
+                       ELSE priority
+                     END,
+                     updated_at = NOW()
+                 WHERE id = $1
+                 RETURNING report_count`,
+                [dup.id]
+              );
+              updatedCount = Number(updatedRes.rows[0]?.report_count || updatedCount + 1);
+
+              await client.query(
+                `INSERT INTO status_history (report_id, changed_by_user_id, previous_status, new_status, comment)
+                 VALUES ($1, $2, $3, $3, $4)`,
+                [
+                  dup.id,
+                  citizenId,
+                  dup.status,
+                  `Another citizen reported this same issue (${updatedCount} citizens total).`,
+                ]
+              );
+
+              if (validSupporterPhoto) {
+                await client.query(
+                  `INSERT INTO attachments (report_id, uploaded_by_user_id, file_name, file_url, file_type)
+                   VALUES ($1, $2, 'supporter_evidence.jpg', $3, 'evidence')`,
+                  [dup.id, citizenId, validSupporterPhoto]
+                );
+              }
+            } else {
+              alreadyReportedByYou = true;
+            }
+          }
+
+          await client.query('COMMIT');
+
+          const mergedReport = {
+            ...dup,
+            report_count: updatedCount,
+            merged_into_existing: true,
+            already_reported_by_you: alreadyReportedByYou,
+          };
+
+          res.status(200).json({
+            success: true,
+            merged_into_existing: true,
+            already_reported_by_you: alreadyReportedByYou,
+            message: alreadyReportedByYou
+              ? `You already reported this issue (${updatedCount} ${updatedCount === 1 ? 'person' : 'people'} reported).`
+              : `Added to existing report ${dup.tracking_number}. ${updatedCount} people have reported this issue.`,
+            report: mergedReport,
+            data: mergedReport,
           });
           return;
         }
@@ -276,6 +371,7 @@ export const ReportController = {
 
       const fullReport = {
         ...createdReport,
+        report_count: Number(createdReport.report_count || 1),
         category_name: categoryName,
         institution_name: targetInstitutionName,
         location: location.rows[0],

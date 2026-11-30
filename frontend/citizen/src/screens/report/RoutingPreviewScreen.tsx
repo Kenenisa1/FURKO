@@ -231,14 +231,50 @@ export const RoutingPreviewScreen: React.FC<Props> = ({ navigation, route }) => 
             </View>
           </View>
 
-          <Text style={styles.successTitle}>Report Dispatched!</Text>
-          <Text style={styles.successSubtitle}>
-            Your civic report was delivered directly to{' '}
-            <Text style={{ fontWeight: '800', color: Colors.primaryDark }}>
-              {submittedReport.institution_name || routing.institutionShort}
-            </Text>
-            .
+          <Text style={styles.successTitle}>
+            {submittedReport.merged_into_existing ? 'Added to Existing Report!' : 'Report Dispatched!'}
           </Text>
+          <Text style={styles.successSubtitle}>
+            {submittedReport.merged_into_existing ? (
+              <>
+                This issue was already reported nearby and is being handled by{' '}
+                <Text style={{ fontWeight: '800', color: Colors.primaryDark }}>
+                  {submittedReport.institution_name || routing.institutionShort}
+                </Text>
+                .
+              </>
+            ) : (
+              <>
+                Your civic report was delivered directly to{' '}
+                <Text style={{ fontWeight: '800', color: Colors.primaryDark }}>
+                  {submittedReport.institution_name || routing.institutionShort}
+                </Text>
+                .
+              </>
+            )}
+          </Text>
+
+          {(submittedReport.report_count ?? 1) > 1 && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#EFF6FF',
+                borderColor: '#BFDBFE',
+                borderWidth: 1,
+                borderRadius: 20,
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+                marginBottom: 14,
+                gap: 6,
+              }}
+            >
+              <Ionicons name="people" size={16} color="#1D4ED8" />
+              <Text style={{ color: '#1E40AF', fontWeight: '800', fontSize: 13 }}>
+                {submittedReport.report_count} people reported this issue
+              </Text>
+            </View>
+          )}
 
           {/* Tracking Ticket Pill */}
           <View style={styles.trackingCard}>

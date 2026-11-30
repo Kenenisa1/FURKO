@@ -62,6 +62,9 @@ export interface Report {
   address_text?: string;
   landmark?: string;
   photo_url?: string;
+  report_count?: number;
+  merged_into_existing?: boolean;
+  already_reported_by_you?: boolean;
   evidence_photos?: string[];
   proof_photo_url?: string;
   resolution_photos?: string[];
@@ -115,6 +118,9 @@ export interface SubmitReportPayload {
   address_text?: string;
   landmark?: string;
   photo_url?: string;
+  report_count?: number;
+  merged_into_existing?: boolean;
+  already_reported_by_you?: boolean;
   urgency?: 'low' | 'medium' | 'high' | 'emergency';
   sub_issue?: string;
 }

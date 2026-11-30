@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import StatusBadge from '../ui/StatusBadge.jsx';
 import PriorityBadge from '../ui/PriorityBadge.jsx';
 import EmptyState from '../ui/EmptyState.jsx';
-import { Image } from 'lucide-react';
+import { Image, Users } from 'lucide-react';
 
 function timeAgo(isoString) {
   if (!isoString) return '—';
@@ -78,7 +78,15 @@ export default function ReportTable({ reports }) {
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="font-semibold text-gray-900 text-sm truncate max-w-[180px]">{report.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-gray-900 text-sm truncate max-w-[180px]">{report.title}</p>
+                      {(report.report_count ?? 1) > 1 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 flex-shrink-0">
+                          <Users className="w-3 h-3" />
+                          {report.report_count} reported
+                        </span>
+                      )}
+                    </div>
                     <p className="text-gray-500 text-xs mt-0.5 truncate max-w-[180px]">{report.description?.substring(0, 70)}...</p>
                     {report.photos?.length > 0 && (
                       <p className="text-gray-400 text-[10px] mt-0.5">{report.photos.length} photo{report.photos.length !== 1 ? 's' : ''}</p>

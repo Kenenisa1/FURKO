@@ -2,6 +2,7 @@
 import { Response } from 'express';
 import pool from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import { ensureReportSupportersSchema } from './report.controller';
 
 export const reportController = {
   async getMyReports(
@@ -17,6 +18,8 @@ export const reportController = {
         return;
       }
 
+      await ensureReportSupportersSchema(pool);
+
       const result = await pool.query(
         `
         SELECT
@@ -27,6 +30,7 @@ export const reportController = {
           r.status,
           r.priority,
           r.urgency,
+          COALESCE(r.report_count, 1)::int AS report_count,
           r.submitted_at,
           r.resolved_at,
           COALESCE(
@@ -50,6 +54,7 @@ export const reportController = {
         LEFT JOIN branches b ON b.id = r.current_branch_id
         LEFT JOIN users u_staff ON u_staff.id = r.assigned_staff_id
         WHERE r.citizen_id = $1
+           OR EXISTS (SELECT 1 FROM report_supporters rs WHERE rs.report_id = r.id AND rs.citizen_id = $1)
         ORDER BY r.submitted_at DESC
         `,
         [citizenId]

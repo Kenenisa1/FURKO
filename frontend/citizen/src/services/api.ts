@@ -454,12 +454,20 @@ export const ReportsApi = {
       if (reportData) {
         const enriched: Report = {
           ...reportData,
+          report_count: Number(reportData.report_count || 1),
+          merged_into_existing: Boolean(response.data?.merged_into_existing),
+          already_reported_by_you: Boolean(response.data?.already_reported_by_you),
           institution_name: resolveReportInstitution(reportData),
         };
-        mockReports.unshift(enriched);
+        // Only prepend to list if it is a brand-new report (not a merge)
+        if (!response.data?.merged_into_existing) {
+          mockReports.unshift(enriched);
+        }
         return enriched;
       }
     } catch (err: any) {
+      // 409 is no longer used for nearby duplicates — backend now merges and returns 200.
+      // Keep this only as a safety fallback for truly un-mergeable conflicts.
       if (err?.response?.status === 409 && err?.response?.data?.code === 'POTENTIAL_DUPLICATE') {
         throw err;
       }

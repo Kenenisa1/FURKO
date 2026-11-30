@@ -283,6 +283,27 @@ export const ReportDetailScreen: React.FC<Props> = ({ navigation, route }) => {
               </View>
             )}
 
+            {(report.report_count ?? 1) > 1 && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#EFF6FF',
+                  borderColor: '#BFDBFE',
+                  borderWidth: 1,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                  gap: 5,
+                }}
+              >
+                <Ionicons name="people" size={13} color="#1D4ED8" />
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#1E40AF' }}>
+                  {report.report_count} people reported
+                </Text>
+              </View>
+            )}
+
             {report.urgency && (
               <View
                 style={[

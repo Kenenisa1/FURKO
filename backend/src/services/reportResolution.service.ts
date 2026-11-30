@@ -132,6 +132,7 @@ export class ReportResolutionService {
       if (!reportRow.photo_url && evidence.length > 0) {
         reportRow.photo_url = evidence[0].file_url;
       }
+      reportRow.report_count = Number(reportRow.report_count || 1);
       reportRow.evidence_photos = evidence.map((e) => e.file_url);
       reportRow.resolution_photos = resolutionProofs.map((r) => r.file_url);
 
