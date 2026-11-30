@@ -60,47 +60,60 @@ function timeAgo(iso) {
 const TIMELINE_STAGES = ['Submitted', 'Under Review', 'Accepted', 'Assigned', 'In Progress', 'Submitted For Review', 'Resolved'];
 const REJECTION_REASONS = ['Duplicate report', 'Insufficient information', 'Invalid report', 'Outside jurisdiction', 'Other'];
 
-// ── Map placeholder with Google Maps Link ──────────────────────────────────
+// ── Inline Google Map with iframe embed ────────────────────────────────────
 function MapPlaceholder({ location }) {
   const lat = location?.coordinates?.lat;
   const lng = location?.coordinates?.lng;
-  const mapsUrl = (lat && lng) ? `https://www.google.com/maps?q=${lat},${lng}` : null;
+  const hasCoords = !!(lat && lng);
+  const embedSrc = hasCoords
+    ? `https://maps.google.com/maps?q=${lat},${lng}&hl=en&z=17&output=embed`
+    : null;
+  const openUrl = hasCoords
+    ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+    : null;
 
-  return (
-    <div className="w-full rounded-xl bg-[#e8f5ee] border border-[#1a6b3c]/20 relative overflow-hidden flex flex-col items-center justify-center p-6 min-h-[190px]">
-      <svg className="absolute inset-0 w-full h-full opacity-10" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
-            <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1a6b3c" strokeWidth="0.5"/>
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#grid)" />
-      </svg>
-      <div className="relative z-10 flex flex-col items-center">
+  if (!hasCoords) {
+    // Fallback placeholder when no coordinates
+    return (
+      <div className="w-full rounded-xl bg-[#e8f5ee] border border-[#1a6b3c]/20 flex flex-col items-center justify-center p-6 min-h-[190px]">
         <div className="w-9 h-9 rounded-full bg-[#1a6b3c] flex items-center justify-center shadow-lg mb-2 ring-4 ring-white">
           <MapPin className="w-5 h-5 text-white fill-white" />
         </div>
-        <div className="bg-white/95 backdrop-blur-sm rounded-xl px-4 py-2 text-center shadow-sm border border-[#1a6b3c]/20 max-w-sm">
-          <p className="text-xs font-bold text-[#1a6b3c]">{location?.kebele || location?.address || 'Jimma City'}</p>
-          <p className="text-[11px] text-gray-500">{location?.address || location?.city}</p>
-          {lat && lng && (
-            <p className="text-[10px] text-gray-400 mt-0.5 font-mono">
-              {Number(lat).toFixed(5)}°N, {Number(lng).toFixed(5)}°E
-            </p>
-          )}
-        </div>
+        <p className="text-xs font-bold text-[#1a6b3c] mt-1">{location?.kebele || location?.address || 'Jimma City'}</p>
+        <p className="text-[11px] text-gray-500 mt-0.5">{location?.address || location?.city}</p>
+      </div>
+    );
+  }
 
-        {mapsUrl && (
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1a6b3c] hover:bg-[#14532d] text-white text-xs font-semibold shadow-sm transition-all"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            Open in Google Maps
-          </a>
-        )}
+  return (
+    <div className="w-full rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+      {/* Inline Google Maps iframe */}
+      <iframe
+        title="Incident Location"
+        src={embedSrc}
+        width="100%"
+        height="300"
+        style={{ border: 0, display: 'block' }}
+        allowFullScreen
+        loading="lazy"
+        referrerPolicy="no-referrer-when-downgrade"
+      />
+      {/* Footer bar with address + open-in-maps link */}
+      <div className="flex items-center gap-3 px-4 py-2.5 bg-white border-t border-gray-100 text-xs text-gray-600">
+        <MapPin className="w-3.5 h-3.5 text-[#1a6b3c] flex-shrink-0" />
+        <span className="truncate flex-1 font-mono text-[11px] text-gray-500">
+          {Number(lat).toFixed(5)}°N, {Number(lng).toFixed(5)}°E
+          {location?.address ? ` · ${location.address}` : ''}
+        </span>
+        <a
+          href={openUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ml-auto flex items-center gap-1 text-[#1a6b3c] font-semibold hover:underline flex-shrink-0"
+        >
+          Open in Maps
+          <ExternalLink className="w-3 h-3" />
+        </a>
       </div>
     </div>
   );
