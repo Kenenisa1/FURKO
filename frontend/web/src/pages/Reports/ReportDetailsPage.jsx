@@ -66,7 +66,7 @@ function MapPlaceholder({ location }) {
   const lng = location?.coordinates?.lng;
   const hasCoords = !!(lat && lng);
   const embedSrc = hasCoords
-    ? `https://maps.google.com/maps?q=${lat},${lng}&hl=en&z=17&output=embed`
+    ? `https://maps.google.com/maps?q=${lat},${lng}&hl=en&z=17&t=k&output=embed`
     : null;
   const openUrl = hasCoords
     ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
